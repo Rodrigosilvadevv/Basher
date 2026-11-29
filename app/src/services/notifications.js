@@ -1,41 +1,50 @@
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '../lib/supabase.js';
+import { toast } from '../store/useApp.js';
 
 // ── APNs nativo (iOS) ─────────────────────────────────────────────────────────
 export async function registerAPNs(userId) {
   if (!Capacitor.isNativePlatform()) return;
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
+
+    // ── DEBUG: mostra o status das permissões atuais ──────────────────────────
+    const current = await PushNotifications.checkPermissions();
+    toast(`[push] permissão atual: ${current.receive}`, 'info');
+
     // Listeners ANTES do register() para não perder o evento de token
     PushNotifications.addListener('registration', async ({ value: token }) => {
-      console.log('[apns] token recebido', token);
-      // userId pode não estar disponível no mount — busca da sessão como fallback
+      toast(`[push] token: ${token.slice(0, 12)}…`, 'info');
       let uid = userId;
       if (!uid) {
         const { data: { session } } = await supabase.auth.getSession();
         uid = session?.user?.id;
       }
-      if (!uid) { console.warn('[apns] sem userId para salvar token'); return; }
+      if (!uid) { toast('[push] sem userId', 'error'); return; }
       const { error } = await supabase.from('push_tokens').upsert(
         { user_id: uid, token, platform: 'ios' },
         { onConflict: 'user_id,token' }
       );
-      if (error) console.warn('[apns] erro ao salvar token', error);
-      else console.log('[apns] token salvo com sucesso');
+      if (error) toast(`[push] erro upsert: ${error.message}`, 'error');
+      else toast('[push] token salvo ✅', 'info');
     });
+
     PushNotifications.addListener('registrationError', (err) => {
-      console.warn('[apns] registration error', err);
+      toast(`[push] ERRO registro: ${JSON.stringify(err)}`, 'error');
     });
+
     // Abre a tela certa quando o usuário toca na notificação
     PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
       const url = notification?.data?.url;
       if (url) window.location.hash = url;
     });
+
     const perm = await PushNotifications.requestPermissions();
+    toast(`[push] permissão após request: ${perm.receive}`, 'info');
     if (perm.receive !== 'granted') return;
     await PushNotifications.register();
   } catch (e) {
-    console.warn('[apns]', e);
+    toast(`[push] exception: ${e?.message || e}`, 'error');
   }
 }
 
