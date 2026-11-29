@@ -2,42 +2,78 @@ import { Capacitor } from '@capacitor/core';
 import { supabase } from '../lib/supabase.js';
 
 // ── APNs nativo (iOS) ─────────────────────────────────────────────────────────
+// O token do APNs é por APARELHO, não por usuário. Se o app troca de conta
+// sem fechar (logout/login dentro da mesma sessão), o React só montava este
+// listener UMA vez (useEffect com deps []), então a conta nova nunca ganhava
+// uma linha em push_tokens e ficava sem notificação nenhuma. Agora o estado de
+// "qual usuário é o dono do token agora" fica numa variável de módulo, os
+// listeners são presos uma única vez (evita duplicar handler), e cada troca de
+// conta chama registerAPNs(novoId) de novo, que re-dispara 'registration' com
+// o MESMO device token e faz o upsert pro usuário certo.
+let apnsListenersBound = false;
+let currentUserId = null;
+let currentApnsToken = null;
+
 export async function registerAPNs(userId) {
   if (!Capacitor.isNativePlatform()) return;
+  currentUserId = userId;
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
 
-    // Listeners ANTES do register() para não perder o evento de token
-    PushNotifications.addListener('registration', async ({ value: token }) => {
-      let uid = userId;
-      if (!uid) {
-        const { data: { session } } = await supabase.auth.getSession();
-        uid = session?.user?.id;
-      }
-      if (!uid) return;
-      const { error } = await supabase.from('push_tokens').upsert(
-        { user_id: uid, token, platform: 'ios' },
-        { onConflict: 'user_id,token' }
-      );
-      if (error) console.error('[push] erro upsert:', error.message);
-    });
+    if (!apnsListenersBound) {
+      apnsListenersBound = true;
 
-    PushNotifications.addListener('registrationError', (err) => {
-      console.error('[push] ERRO registro:', err);
-    });
+      // Listeners ANTES do register() para não perder o evento de token
+      PushNotifications.addListener('registration', async ({ value: token }) => {
+        currentApnsToken = token;
+        let uid = currentUserId;
+        if (!uid) {
+          const { data: { session } } = await supabase.auth.getSession();
+          uid = session?.user?.id;
+        }
+        if (!uid) return;
+        const { error } = await supabase.from('push_tokens').upsert(
+          { user_id: uid, token, platform: 'ios' },
+          { onConflict: 'user_id,token' }
+        );
+        if (error) console.error('[push] erro upsert:', error.message);
+      });
 
-    // Abre a tela certa quando o usuário toca na notificação
-    PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
-      const url = notification?.data?.url;
-      if (url) window.location.hash = url;
-    });
+      PushNotifications.addListener('registrationError', (err) => {
+        console.error('[push] ERRO registro:', err);
+      });
+
+      // Abre a tela certa quando o usuário toca na notificação
+      PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
+        const url = notification?.data?.url;
+        if (url) window.location.hash = url;
+      });
+    }
 
     const perm = await PushNotifications.requestPermissions();
     if (perm.receive !== 'granted') return;
+    // Re-chamar register() é seguro: dispara 'registration' de novo com o
+    // mesmo token do aparelho, o que refaz o upsert pro usuário atual.
     await PushNotifications.register();
   } catch (e) {
     console.error('[push] exception', e);
   }
+}
+
+// Chamar no logout: tira o token deste aparelho da conta que está saindo,
+// pra essa conta não continuar recebendo push num aparelho que não é mais
+// dela (e pra não ficar com token "ocupado" quando outra conta entrar).
+export async function unregisterAPNs(userId) {
+  if (!userId || !currentApnsToken) return;
+  try {
+    await supabase.from('push_tokens')
+      .delete()
+      .eq('user_id', userId)
+      .eq('token', currentApnsToken);
+  } catch (e) {
+    console.warn('[push] erro ao remover token', e);
+  }
+  if (currentUserId === userId) currentUserId = null;
 }
 
 // ── Web Push (PWA) ────────────────────────────────────────────────────────────

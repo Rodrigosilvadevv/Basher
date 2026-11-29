@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import { env } from '../lib/env';
 import { AppError, toAppError } from '../lib/errors';
 import { compressImage, uid as newId } from '../lib/image';
-import { sendPushToUser } from '../services/notifications';
+import { sendPushToUser, unregisterAPNs } from '../services/notifications';
 
 const unwrap = ({ data, error }) => {
   if (error) throw toAppError(error);
@@ -170,9 +170,17 @@ export const api = {
       return true;
     },
     async signOut() {
+      try {
+        const uid = await myId();
+        await unregisterAPNs(uid);
+      } catch { /* sem sessão/token, segue o sign-out normalmente */ }
       await supabase.auth.signOut();
     },
     async deleteAccount() {
+      try {
+        const uid = await myId();
+        await unregisterAPNs(uid);
+      } catch { /* noop */ }
       await server('/account/delete');
       await supabase.auth.signOut();
     },

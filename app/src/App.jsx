@@ -135,23 +135,37 @@ function useLiveApp() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // registra Push (Web PWA ou APNs nativo iOS)
-  // Chama imediatamente se me já estiver disponível, senão aguarda onAuthStateChange
+  // Chama imediatamente se me já estiver disponível, senão aguarda onAuthStateChange.
+  // Também reage a QUALQUER troca de conta (logout + login de outro usuário sem
+  // fechar o app): antes só rodava uma vez (deps []), então a segunda conta
+  // logada na mesma sessão do app nunca registrava o token e ficava sem push.
   useEffect(() => {
+    let lastRegisteredId = null;
+    const registerFor = (id) => {
+      if (!id || id === lastRegisteredId) return;
+      lastRegisteredId = id;
+      registerWebPush(id).catch(() => {});
+      registerAPNs(id).catch(() => {});
+    };
+
     const me = useApp.getState().me;
     if (me?.id) {
-      registerWebPush(me.id).catch(() => {});
-      registerAPNs(me.id).catch(() => {});
+      registerFor(me.id);
     } else {
-      // me ainda não carregou — aguarda sessão do Supabase
       import('./lib/supabase.js').then(({ supabase }) => {
         supabase.auth.getSession().then(({ data: { session } }) => {
-          if (session?.user?.id) {
-            registerWebPush(session.user.id).catch(() => {});
-            registerAPNs(session.user.id).catch(() => {});
-          }
+          if (session?.user?.id) registerFor(session.user.id);
         });
       });
     }
+
+    let sub;
+    import('./lib/supabase.js').then(({ supabase }) => {
+      sub = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session?.user?.id) registerFor(session.user.id);
+      }).data.subscription;
+    });
+    return () => sub?.unsubscribe();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
