@@ -22,7 +22,18 @@ function fromB64url(s: string): Uint8Array {
 }
 
 // ── APNs (iOS) ────────────────────────────────────────────────────────────────
+// A Apple limita a frequência de geração de novo token de provider (erro
+// "TooManyProviderTokenUpdates" se gerar um novo a cada envio). Por isso o JWT
+// é cacheado em memória do módulo e reaproveitado por até ~45 minutos.
+let cachedApnsJwt: { token: string; createdAt: number } | null = null;
+const APNS_JWT_TTL_SECONDS = 45 * 60;
+
 async function apnsJwt(): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  if (cachedApnsJwt && now - cachedApnsJwt.createdAt < APNS_JWT_TTL_SECONDS) {
+    return cachedApnsJwt.token;
+  }
+
   const p8 = Deno.env.get("APNS_KEY_P8")!
     .replace(/-----BEGIN PRIVATE KEY-----/g, "")
     .replace(/-----END PRIVATE KEY-----/g, "")
@@ -36,14 +47,17 @@ async function apnsJwt(): Promise<string> {
 
   const kid = Deno.env.get("APNS_KEY_ID")!;
   const iss = Deno.env.get("APNS_KEY_TEAM_ID")!;
-  const iat = Math.floor(Date.now() / 1000);
+  const iat = now;
 
   const h = b64url(enc.encode(JSON.stringify({ alg: "ES256", kid })));
   const p = b64url(enc.encode(JSON.stringify({ iss, iat })));
   const s = b64url(await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" }, key, enc.encode(`${h}.${p}`)
   ));
-  return `${h}.${p}.${s}`;
+  const token = `${h}.${p}.${s}`;
+
+  cachedApnsJwt = { token, createdAt: now };
+  return token;
 }
 
 async function sendApns(
@@ -157,12 +171,10 @@ Deno.serve(async (req) => {
     .eq("user_id", user_id)
     .eq("platform", "ios");
 
-  console.log("[debug] iosErr:", iosErr, "iosRows:", JSON.stringify(iosRows));
+  if (iosErr) console.error("[push_tokens] query error:", iosErr.message);
 
-  for (const { token } of iosRows ?? []) {
-    console.log("[debug] trying APNs for token:", token);
+  for (const { token } of iosRows ?? [])
     if (await sendApns(token, title, body, url)) sent++;
-  }
 
   // Web — VAPID
   const { data: webRows, error: webErr } = await sb
@@ -170,7 +182,7 @@ Deno.serve(async (req) => {
     .select("subscription")
     .eq("user_id", user_id);
 
-  console.log("[debug] webErr:", webErr, "webRows count:", webRows?.length ?? 0);
+  if (webErr) console.error("[push_subscriptions] query error:", webErr.message);
 
   for (const { subscription } of webRows ?? [])
     if (await sendWebPush(subscription, title, body, url)) sent++;
