@@ -151,20 +151,26 @@ Deno.serve(async (req) => {
   let sent = 0;
 
   // iOS — APNs
-  const { data: iosRows } = await sb
+  const { data: iosRows, error: iosErr } = await sb
     .from("push_tokens")
     .select("token")
     .eq("user_id", user_id)
     .eq("platform", "ios");
 
-  for (const { token } of iosRows ?? [])
+  console.log("[debug] iosErr:", iosErr, "iosRows:", JSON.stringify(iosRows));
+
+  for (const { token } of iosRows ?? []) {
+    console.log("[debug] trying APNs for token:", token);
     if (await sendApns(token, title, body, url)) sent++;
+  }
 
   // Web — VAPID
-  const { data: webRows } = await sb
+  const { data: webRows, error: webErr } = await sb
     .from("push_subscriptions")
     .select("subscription")
     .eq("user_id", user_id);
+
+  console.log("[debug] webErr:", webErr, "webRows count:", webRows?.length ?? 0);
 
   for (const { subscription } of webRows ?? [])
     if (await sendWebPush(subscription, title, body, url)) sent++;
