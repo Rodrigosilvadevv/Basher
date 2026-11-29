@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { env } from '../lib/env';
 import { AppError, toAppError } from '../lib/errors';
 import { compressImage, uid as newId } from '../lib/image';
+import { sendPushToUser } from '../services/notifications';
 
 const unwrap = ({ data, error }) => {
   if (error) throw toAppError(error);
@@ -17,6 +18,29 @@ async function session() {
   return data.session;
 }
 const myId = async () => (await session()).user.id;
+
+async function notifyOthers(convId, me, message) {
+  const members = unwrap(
+    await supabase.from('conversation_members')
+      .select('user_id')
+      .eq('conversation_id', convId),
+  );
+  const others = (members || []).filter((m) => m.user_id !== me);
+  if (!others.length) return;
+
+  const preview = message.kind === 'image'
+    ? '📷 Foto'
+    : (message.kind === 'audio' ? '🎤 Áudio' : (message.body || 'Nova mensagem'));
+
+  await Promise.all(
+    others.map((o) => sendPushToUser(o.user_id, {
+      title: 'Nova mensagem',
+      body: preview,
+      url: `/chat/${convId}`,
+      data: { conversation_id: convId },
+    })),
+  );
+}
 
 async function server(path, body) {
   const s = await session();
@@ -64,34 +88,6 @@ export const api = {
     },
     async signIn(provider) {
       const native = Capacitor.isNativePlatform();
-
-      // ── Apple nativo (iOS) ──────────────────────────────────────────────
-      if (provider === 'apple' && native) {
-        const { SignInWithApple } = await import('@capacitor-community/apple-sign-in');
-
-        // Apple exige o nonce em SHA-256; Supabase precisa do raw pra verificar
-        const rawNonce = Math.random().toString(36).slice(2);
-        const hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawNonce));
-        const hashedNonce = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-
-        const result = await SignInWithApple.authorize({
-          clientId: 'br.com.basher.app',
-          redirectURI: 'https://x/',
-          scopes: 'email name',
-          state: Math.random().toString(36).slice(2),
-          nonce: hashedNonce,  // Apple recebe o hash
-        });
-        const { identityToken } = result.response;
-        const { error } = await supabase.auth.signInWithIdToken({
-          provider: 'apple',
-          token: identityToken,
-          nonce: rawNonce,     // Supabase recebe o raw
-        });
-        if (error) throw toAppError(error);
-        return;
-      }
-
-      // ── Google / Apple web (PWA / fallback) ────────────────────────────
       const redirectTo = native ? env.DEEP_LINK : `${window.location.origin}/auth/callback`;
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
@@ -305,7 +301,9 @@ export const api = {
   async send(convId, { kind = 'text', body = '', meta = {} }) {
     const me = await myId();
     const row = unwrap(await supabase.from('messages').insert({ conversation_id: convId, sender_id: me, kind, body, meta }).select('*').single());
-    return (await hydrateImages([row]))[0];
+    const message = (await hydrateImages([row]))[0];
+    notifyOthers(convId, me, message).catch((e) => console.warn('[push] notifyOthers falhou', e));
+    return message;
   },
   async sendImage(convId, file) {
     const path = `${convId}/${newId()}.jpg`;
