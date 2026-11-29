@@ -48,10 +48,11 @@ jobs:
         working-directory: app
         run: npx cap sync ios
 
-      # ── Entitlements (APNs + Sign in with Apple) ─────────────────────────
-      # cap sync pode gerar App.entitlements sem aps-environment nem applesignin.
-      # PlistBuddy injeta os dois (Add tenta inserir; Set/true ignoram se já existe).
-      - name: Set entitlements (APNs + Sign in with Apple)
+      # ── Entitlements APNs + Sign in with Apple ───────────────────────────
+      # cap sync pode regenerar o App.entitlements sem aps-environment nem
+      # o entitlement do Sign in with Apple. Garantimos os dois valores com
+      # PlistBuddy antes do xcodebuild.
+      - name: Set APNs + Sign in with Apple entitlements
         run: |
           ENTITLEMENTS="$GITHUB_WORKSPACE/app/ios/App/App/App.entitlements"
           mkdir -p "$(dirname "$ENTITLEMENTS")"
@@ -65,12 +66,11 @@ jobs:
           </plist>
           EOF
           fi
-          # APNs
           /usr/libexec/PlistBuddy -c "Add :aps-environment string production" "$ENTITLEMENTS" 2>/dev/null || \
           /usr/libexec/PlistBuddy -c "Set :aps-environment string production" "$ENTITLEMENTS"
-          # Sign in with Apple
           /usr/libexec/PlistBuddy -c "Add :com.apple.developer.applesignin array" "$ENTITLEMENTS" 2>/dev/null || true
-          /usr/libexec/PlistBuddy -c "Add :com.apple.developer.applesignin:0 string Default" "$ENTITLEMENTS" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :com.apple.developer.applesignin:0 string Default" "$ENTITLEMENTS" 2>/dev/null || \
+          /usr/libexec/PlistBuddy -c "Set :com.apple.developer.applesignin:0 Default" "$ENTITLEMENTS" 2>/dev/null || true
           echo "✅ App.entitlements:"
           cat "$ENTITLEMENTS"
 
