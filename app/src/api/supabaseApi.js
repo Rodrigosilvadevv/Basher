@@ -19,6 +19,35 @@ async function session() {
 }
 const myId = async () => (await session()).user.id;
 
+// Nome de quem envia, usado como título do push (estilo WhatsApp).
+let myNameCache = null;
+async function myDisplayName() {
+  if (myNameCache) return myNameCache;
+  try {
+    const id = await myId();
+    const { data } = await supabase.from('profiles').select('display_name').eq('id', id).single();
+    myNameCache = data?.display_name || 'Alguém';
+  } catch {
+    myNameCache = 'Alguém';
+  }
+  return myNameCache;
+}
+
+const TAP_PUSH_TEXT = {
+  fire: 'mandou uma faísca 🔥',
+  wave: 'mandou um oi 👋',
+  wink: 'mandou uma piscadinha 😏',
+};
+
+async function notifyTap(to, kind) {
+  await sendPushToUser(to, {
+    title: await myDisplayName(),
+    body: TAP_PUSH_TEXT[kind] || 'mandou um toque pra você',
+    url: '/chats',
+    data: { type: 'tap', kind },
+  });
+}
+
 async function notifyOthers(convId, me, message) {
   const members = unwrap(
     await supabase.from('conversation_members')
@@ -32,12 +61,14 @@ async function notifyOthers(convId, me, message) {
     ? '📷 Foto'
     : (message.kind === 'audio' ? '🎤 Áudio' : (message.body || 'Nova mensagem'));
 
+  const from = await myDisplayName();
+
   await Promise.all(
     others.map((o) => sendPushToUser(o.user_id, {
-      title: 'Nova mensagem',
+      title: from,
       body: preview,
       url: `/chat/${convId}`,
-      data: { conversation_id: convId },
+      data: { type: 'message', conversation_id: convId },
     })),
   );
 }
@@ -225,6 +256,7 @@ export const api = {
   },
   async sendTap(to, kind) {
     unwrap(await supabase.rpc('send_tap', { p_to: to, p_kind: kind }));
+    notifyTap(to, kind).catch((e) => console.warn('[push] notifyTap falhou', e));
   },
   async myTaps() {
     return unwrap(await supabase.rpc('my_taps'));
