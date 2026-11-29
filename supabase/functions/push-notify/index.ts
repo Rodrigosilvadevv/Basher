@@ -23,7 +23,7 @@ function fromB64url(s: string): Uint8Array {
 
 // ── APNs (iOS) ────────────────────────────────────────────────────────────────
 async function apnsJwt(): Promise<string> {
-  const p8 = Deno.env.get("APNS_KP8")!
+  const p8 = Deno.env.get("APNS_KEY_P8")!
     .replace(/-----BEGIN PRIVATE KEY-----/g, "")
     .replace(/-----END PRIVATE KEY-----/g, "")
     .replace(/[\r\n\s]+/g, "");
@@ -34,7 +34,7 @@ async function apnsJwt(): Promise<string> {
     { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]
   );
 
-  const kid = Deno.env.get("APNS_KID")!;
+  const kid = Deno.env.get("APNS_KEY_ID")!;
   const iss = Deno.env.get("APNS_KEY_TEAM_ID")!;
   const iat = Math.floor(Date.now() / 1000);
 
