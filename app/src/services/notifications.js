@@ -1,6 +1,5 @@
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '../lib/supabase.js';
-import { toast } from '../store/useApp.js';
 
 // ── APNs nativo (iOS) ─────────────────────────────────────────────────────────
 export async function registerAPNs(userId) {
@@ -8,29 +7,23 @@ export async function registerAPNs(userId) {
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
 
-    // ── DEBUG: mostra o status das permissões atuais ──────────────────────────
-    const current = await PushNotifications.checkPermissions();
-    toast(`[push] permissão atual: ${current.receive}`, 'info');
-
     // Listeners ANTES do register() para não perder o evento de token
     PushNotifications.addListener('registration', async ({ value: token }) => {
-      toast(`[push] token: ${token.slice(0, 12)}…`, 'info');
       let uid = userId;
       if (!uid) {
         const { data: { session } } = await supabase.auth.getSession();
         uid = session?.user?.id;
       }
-      if (!uid) { toast('[push] sem userId', 'error'); return; }
+      if (!uid) return;
       const { error } = await supabase.from('push_tokens').upsert(
         { user_id: uid, token, platform: 'ios' },
         { onConflict: 'user_id,token' }
       );
-      if (error) toast(`[push] erro upsert: ${error.message}`, 'error');
-      else toast('[push] token salvo ✅', 'info');
+      if (error) console.error('[push] erro upsert:', error.message);
     });
 
     PushNotifications.addListener('registrationError', (err) => {
-      toast(`[push] ERRO registro: ${JSON.stringify(err)}`, 'error');
+      console.error('[push] ERRO registro:', err);
     });
 
     // Abre a tela certa quando o usuário toca na notificação
@@ -40,11 +33,10 @@ export async function registerAPNs(userId) {
     });
 
     const perm = await PushNotifications.requestPermissions();
-    toast(`[push] permissão após request: ${perm.receive}`, 'info');
     if (perm.receive !== 'granted') return;
     await PushNotifications.register();
   } catch (e) {
-    toast(`[push] exception: ${e?.message || e}`, 'error');
+    console.error('[push] exception', e);
   }
 }
 
