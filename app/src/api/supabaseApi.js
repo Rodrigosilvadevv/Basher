@@ -464,6 +464,9 @@ export const api = {
     const since = new Date(Date.now() - 45000).toISOString();
     return unwrap(await supabase.from('calls').select('*').eq('status', 'ringing').gt('created_at', since).contains('targets', [me]));
   },
+  async callStatus(callId) {
+    return unwrap(await supabase.from('calls').select('*').eq('id', callId).maybeSingle());
+  },
   subscribeCalls(onEvent) {
     const ch = supabase
       .channel(`calls:${newId()}`)

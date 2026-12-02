@@ -125,9 +125,12 @@ function useLiveApp() {
     };
     api.pendingCalls().then((rows) => rows?.[0] && ring(rows[0])).catch(() => {});
     const off = api.subscribeCalls((e) => (e.type === 'insert' ? ring(e.row) : onCallRowUpdate(e.row)));
-    const onVis = () => document.visibilityState === 'visible' && api.pendingCalls().then((rows) => rows?.[0] && ring(rows[0])).catch(() => {});
+    const check = () => api.pendingCalls().then((rows) => rows?.[0] && ring(rows[0])).catch(() => {});
+    const onVis = () => document.visibilityState === 'visible' && check();
     document.addEventListener('visibilitychange', onVis);
-    return () => { off(); document.removeEventListener('visibilitychange', onVis); };
+    // reserva: se o tempo real falhar, confere a cada 3 s se tem ligação tocando para mim
+    const poll = setInterval(() => document.visibilityState === 'visible' && check(), 3000);
+    return () => { off(); clearInterval(poll); document.removeEventListener('visibilitychange', onVis); };
   }, []);
 
   // toque na notificação abre a conversa certa

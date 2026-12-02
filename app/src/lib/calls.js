@@ -136,6 +136,7 @@ class CallEngine {
   close() {
     this.closed = true;
     clearTimeout(this.ringTimer);
+    clearInterval(this.statusPoll);
     try { this.sig?.send({ type: 'leave', from: this.myId }); } catch { /* noop */ }
     this.peers.forEach((pc) => pc.close());
     this.peers.clear();
@@ -183,6 +184,10 @@ export async function startCall({ conv, kind, me, myName }) {
       body: conv.is_group ? `📞 ${myName} começou uma ligação ${kind === 'video' ? 'de vídeo' : 'de voz'}` : `📞 Ligação ${kind === 'video' ? 'de vídeo' : 'de voz'}`,
       url: `/chat/${conv.id}`, conversation_id: conv.id, kind: 'call',
     }));
+    engine.statusPoll = setInterval(async () => {
+      const r = await api.callStatus?.(call.id).catch(() => null);
+      if (r) onCallRowUpdate(r);
+    }, 3000);
     engine.ringTimer = setTimeout(() => {
       if (useCall.getState().call?.status === 'calling') { toast('Ninguém atendeu'); endCall('missed'); }
     }, RING_MS);
