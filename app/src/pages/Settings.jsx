@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Crown, MapPin, EyeOff, LockKeyhole, Ban, ShieldCheck, LifeBuoy, FileText, LogOut, Trash2, ChevronRight,
@@ -33,6 +33,8 @@ export default function Settings() {
   const setTrusted = useApp((s) => s.setTrustedContact);
   const clearSession = useApp((s) => s.clearSession);
   const [sheet, setSheet] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => { api.adminIsAdmin?.().then(setIsAdmin).catch(() => {}); }, []);
   const [blocked, setBlocked] = useState([]);
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -147,7 +149,8 @@ export default function Settings() {
         <div className="section">
           <div className="section-title">Ajuda</div>
           <div className="list">
-            <a className="list-item" href={`mailto:${env.SUPPORT_EMAIL}`}><LifeBuoy /><span className="txt">Suporte<small>{env.SUPPORT_EMAIL}</small></span></a>
+            <button className="list-item" onClick={() => nav('/suporte')}><LifeBuoy /><span className="txt">Fale com a equipe<small>Converse com a gente pelo app</small></span></button>
+            {isAdmin && <button className="list-item" onClick={() => nav('/admin')}><ShieldCheck /><span className="txt">Painel de moderação<small>Denúncias e suporte</small></span></button>}
             <a className="list-item" href={env.TERMS_URL} target="_blank" rel="noreferrer"><FileText /><span className="txt">Termos de uso</span></a>
             <a className="list-item" href={env.PRIVACY_URL} target="_blank" rel="noreferrer"><FileText /><span className="txt">Política de privacidade</span></a>
           </div>

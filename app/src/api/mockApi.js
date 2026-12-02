@@ -821,6 +821,17 @@ export const api = {
   callChannel() {
     return { ready: Promise.resolve(), send: () => {}, close: () => {} };
   },
+  async adminIsAdmin() { return false; },
+  async supportMyTicket() { return load().support || null; },
+  async supportSend(body) {
+    mut((d) => {
+      d.support = d.support || { id: 'sup1', status: 'open', messages: [] };
+      d.support.status = 'open';
+      d.support.messages.push({ id: uid(), body, from_admin: false, created_at: now() });
+    });
+    return { ticket_id: 'sup1' };
+  },
+  subscribeSupport() { return () => {}; },
   async myReferralCode() {
     if (!isPro()) return null;
     const d = load();

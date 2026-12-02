@@ -490,6 +490,37 @@ export const api = {
     };
   },
 
+  // ---------------- Moderação (/admin) ----------------
+  async adminIsAdmin() { return !!unwrap(await supabase.rpc('is_app_admin')); },
+  async adminStats() { return unwrap(await supabase.rpc('admin_stats')); },
+  async adminReports(status = 'open') { return unwrap(await supabase.rpc('admin_reports', { p_status: status })) || []; },
+  async adminUser(id) { return unwrap(await supabase.rpc('admin_user', { p_id: id })); },
+  async adminSearch(q) { return unwrap(await supabase.rpc('admin_search', { p_q: q })) || []; },
+  async adminModerate(id, action, note = '') { return unwrap(await supabase.rpc('admin_moderate', { p_user: id, p_action: action, p_note: note })); },
+  // Fale com a equipe
+  async supportMyTicket() { return unwrap(await supabase.rpc('support_my_ticket')); },
+  async supportSend(body) {
+    const r = unwrap(await supabase.rpc('support_send', { p_body: body }));
+    const name = (await this.getMe().catch(() => null))?.profile?.display_name || 'Usuário';
+    (r?.notify || []).forEach((uid) => sendPushToUser(uid, { title: '🛟 Suporte Basher', body: `${name}: ${body.slice(0, 120)}`, url: '/admin', kind: 'support' }));
+    return r;
+  },
+  subscribeSupport(onChange) {
+    const ch = supabase.channel(`support:${newId()}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'support_messages' }, () => onChange())
+      .subscribe();
+    return () => supabase.removeChannel(ch);
+  },
+  async adminSupportList(status = 'open') { return unwrap(await supabase.rpc('admin_support_list', { p_status: status })) || []; },
+  async adminSupportThread(id) { return unwrap(await supabase.rpc('admin_support_thread', { p_ticket: id })); },
+  async adminSupportReply(id, body, userId) {
+    const r = unwrap(await supabase.rpc('admin_support_reply', { p_ticket: id, p_body: body }));
+    if (userId) sendPushToUser(userId, { title: 'Equipe Basher', body: body.slice(0, 140), url: '/suporte', kind: 'support' });
+    return r;
+  },
+  async adminSupportClose(id) { unwrap(await supabase.rpc('admin_support_close', { p_ticket: id })); },
+  async adminRemovePhoto(photoId) { unwrap(await supabase.rpc('admin_remove_photo', { p_photo: photoId })); },
+
   // ---------------- Indicação Pro ----------------
   async myReferralCode() {
     return unwrap(await supabase.rpc('my_referral_code'));

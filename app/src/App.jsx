@@ -32,6 +32,8 @@ import Settings from './pages/Settings';
 import Pro from './pages/Pro';
 import Viewers from './pages/Viewers';
 import Stories from './pages/Stories';
+import Admin from './pages/Admin';
+import Support from './pages/Support';
 
 const TAB_ROUTES = ['/', '/mapa', '/agora', '/chats', '/perfil'];
 
@@ -225,6 +227,8 @@ function Shell() {
       <Route path="perfil/albuns" element={<Albums />} />
       <Route path="perfil/albuns/:id" element={<AlbumDetail />} />
       <Route path="config" element={<Settings />} />
+      <Route path="admin" element={<Admin />} />
+      <Route path="suporte" element={<Support />} />
       <Route path="pro" element={<Pro />} />
       <Route path="visitas" element={<Viewers />} />
       <Route path="stories/:authorId" element={<Stories />} />
