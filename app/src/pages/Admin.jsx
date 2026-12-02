@@ -28,6 +28,7 @@ export default function Admin() {
   const [tickets, setTickets] = useState([]);
   const [thread, setThread] = useState(null);
   const [reply, setReply] = useState('');
+  const [verifs, setVerifs] = useState([]);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -60,6 +61,21 @@ export default function Admin() {
     const t = setInterval(() => section === 'support' && loadSupport(), 20000);
     return () => { off(); clearInterval(t); };
   }, [allowed, section, loadSupport]);
+  const loadVerifs = useCallback(async () => {
+    try { setVerifs(await api.adminVerifications('pending')); setStats(await api.adminStats()); }
+    catch (e) { toast(errorMessage(e), 'error'); }
+  }, []);
+  useEffect(() => { if (allowed && section === 'verif') loadVerifs(); }, [allowed, section, loadVerifs]);
+  const decide = async (v, approve) => {
+    let reason = '';
+    if (!approve) {
+      reason = window.prompt('Motivo (a pessoa vai ver):', 'A selfie não confere com as fotos do perfil.');
+      if (reason === null) return;
+    }
+    try { await api.adminVerify(v.id, approve, reason); setVerifs((l) => l.filter((x) => x.id !== v.id)); toast(approve ? 'Verificado ✓' : 'Recusado', 'success'); }
+    catch (e) { toast(errorMessage(e), 'error'); }
+  };
+
   const openThread = async (id) => {
     try { setThread(await api.adminSupportThread(id)); setTickets((l) => l.map((x) => (x.id === id ? { ...x, unread: false } : x))); }
     catch (e) { toast(errorMessage(e), 'error'); }
@@ -128,13 +144,43 @@ export default function Admin() {
             <div><b>{stats.new_today}</b><small>novos (24h)</small></div>
             <div><b>{stats.active_today}</b><small>ativos (24h)</small></div>
             <div><b>{stats.pro}</b><small>Pro</small></div>
+            {stats.verified != null && <div><b>{stats.verified}</b><small>verificados</small></div>}
           </div>
         )}
 
         <div className="admin-tabs" style={{ marginBottom: 14 }}>
           <button className={section === 'reports' ? 'on' : ''} onClick={() => setSection('reports')}>🚩 Denúncias {stats?.open_reports ? `(${stats.open_reports})` : ''}</button>
           <button className={section === 'support' ? 'on' : ''} onClick={() => setSection('support')}>🛟 Suporte {stats?.support_unread ? `(${stats.support_unread} nova${stats.support_unread > 1 ? 's' : ''})` : ''}</button>
+          <button className={section === 'verif' ? 'on' : ''} onClick={() => setSection('verif')}>✅ Verificações {stats?.verif_pending ? `(${stats.verif_pending})` : ''}</button>
         </div>
+
+        {section === 'verif' && (
+          <>
+            {!verifs.length && <p className="faint small" style={{ padding: 16, textAlign: 'center' }}>Nenhuma selfie esperando. 🎉</p>}
+            {verifs.map((v) => (
+              <div key={v.id} className="card" style={{ padding: 14, marginBottom: 12 }}>
+                <div className="row">
+                  <b className="grow">{v.display_name || '(sem nome)'}</b>
+                  <button className="btn btn-ghost btn-sm" onClick={() => open(v.user_id)}>Ver perfil</button>
+                </div>
+                <small className="faint">Gesto pedido: <b style={{ color: '#fff' }}>{v.gesture}</b> · {when(v.created_at)}</small>
+                <div className="admin-verif">
+                  <div><small className="faint">Selfie</small><a href={v.selfie_url} target="_blank" rel="noreferrer"><img src={v.selfie_url} alt="Selfie" /></a></div>
+                  <div><small className="faint">Foto do perfil</small><img src={v.avatar_url} alt="Perfil" /></div>
+                </div>
+                {v.photos?.length > 1 && (
+                  <div className="admin-photos" style={{ marginBottom: 10 }}>
+                    {v.photos.slice(0, 6).map((u) => <div key={u}><img src={u} alt="" /></div>)}
+                  </div>
+                )}
+                <div className="row" style={{ gap: 8 }}>
+                  <button className="btn btn-glass grow" onClick={() => decide(v, false)}><X size={16} /> Recusar</button>
+                  <button className="btn btn-primary grow" onClick={() => decide(v, true)}><CheckCircle2 size={16} /> Aprovar selo</button>
+                </div>
+              </div>
+            ))}
+          </>
+        )}
 
         {section === 'support' && (
           <>

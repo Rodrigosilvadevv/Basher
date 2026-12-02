@@ -2214,3 +2214,16 @@ input[type='range']::-moz-range-thumb {
 .admin-photos > div { position: relative; }
 .admin-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
 .admin-photos button { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 13px; background: rgba(0, 0, 0, 0.7); display: grid; place-items: center; }
+
+/* ================= Verificado por selfie ================= */
+.verified-badge { color: #3b82f6; fill: rgba(59, 130, 246, 0.18); vertical-align: -3px; margin-left: 6px; flex: none; }
+.pcard-name .verified-badge { margin-left: 3px; vertical-align: -2px; }
+.verify-state { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 28px 8px 18px; }
+.verify-state h2 { font-size: 22px; }
+.verify-state .verified-badge { margin: 0; }
+.verify-gesture { padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; margin-bottom: 12px; }
+.verify-gesture b { font-size: 17px; }
+.verify-tips { margin: 0 0 16px 18px; display: grid; gap: 4px; }
+.verify-preview { width: 100%; max-height: 380px; object-fit: cover; border-radius: 18px; margin-bottom: 12px; }
+.admin-verif { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.admin-verif img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; background: #111; }

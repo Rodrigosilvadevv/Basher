@@ -11,7 +11,6 @@ import { formatDistance } from '../lib/format';
 import { positionShort } from '../config/options';
 import Segmented from '../components/Segmented';
 import Avatar from '../components/Avatar';
-import { tap } from '../lib/haptics';
 
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19.5 21 12 16.8 4.5 21Z"/></svg>';
 const CLUSTER_PX = 40;
@@ -141,12 +140,8 @@ export default function MapPage() {
     if (!g) return;
     g.clearLayers();
     clusters.forEach((c) => {
-      const mk = L.marker([c.lat, c.lng], { icon: iconFor(c), riseOnHover: true });
-      mk.on('click', (e) => {
-        L.DomEvent.stopPropagation(e);
-        tap();
-        setSelected(c);
-      });
+      // privacidade: as setas só mostram movimento; tocar nelas não revela quem é a pessoa
+      const mk = L.marker([c.lat, c.lng], { icon: iconFor(c), interactive: false, keyboard: false });
       g.addLayer(mk);
     });
   }, [clusters]);

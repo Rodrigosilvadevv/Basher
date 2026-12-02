@@ -8,6 +8,7 @@ const MESSAGES = {
   AGE_VERIFICATION_REQUIRED: 'Precisamos confirmar que você tem 18 anos ou mais.',
   AGE_SIGNAL_MISSING: 'Não conseguimos confirmar sua idade agora.',
   PRO_REQUIRED: 'Recurso exclusivo do Basher Pro.',
+  VIDEO_LIMIT: 'Limite de vídeos neste álbum (1 no grátis, 3 no Pro).',
   REFERRAL_USED: 'Esta conta já usou um ID de indicação.',
   REFERRAL_EXPIRED: 'O prazo para usar um ID (2 dias após criar a conta) acabou.',
   REFERRAL_INVALID: 'ID não encontrado ou o dono não é mais Pro.',

@@ -129,9 +129,27 @@ export function AlbumDetail() {
   useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = async (files) => {
+    // vídeos: 1 por álbum no grátis, até 3 no Pro (o banco também confere)
+    const maxVideos = useApp.getState().status?.is_pro ? 3 : 1;
+    let videos = items.filter((x) => x.media_type === 'video').length;
+    const ok = [];
+    let blocked = 0;
+    for (const f of files) {
+      if (f.type?.startsWith('video/')) {
+        if (videos >= maxVideos) { blocked++; continue; }
+        videos++;
+      }
+      ok.push(f);
+    }
+    if (blocked) {
+      toast(maxVideos === 1
+        ? 'No plano grátis cabe 1 vídeo por álbum. Com o Pro são até 3.'
+        : 'Limite de 3 vídeos por álbum.', 'error');
+    }
+    if (!ok.length) return;
     setBusy(true);
     try {
-      for (const f of files) await api.addAlbumItem(id, f);
+      for (const f of ok) await api.addAlbumItem(id, f);
       setItems(await api.albumItems(id));
     } catch (e) {
       toast(errorMessage(e), 'error');

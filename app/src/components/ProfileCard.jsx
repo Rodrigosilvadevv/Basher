@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, EyeOff } from 'lucide-react';
+import { Sparkles, EyeOff, BadgeCheck } from 'lucide-react';
 import { formatDistance } from '../lib/format';
 import { positionShort } from '../config/options';
 import { initials } from '../lib/format';
@@ -29,6 +29,7 @@ function ProfileCard({ p, vibe, index = 0 }) {
         <div className="pcard-name">
           {p.online && <i className="on" />}
           <b className="ellipsis">{p.display_name || 'Sem nome'}</b>
+          {p.verified && <BadgeCheck size={14} className="verified-badge" aria-label="Verificado" />}
           {p.age && <span>{p.age}</span>}
         </div>
         <div className="pcard-dist num">{dist || <><EyeOff size={11} /> oculto</>}</div>

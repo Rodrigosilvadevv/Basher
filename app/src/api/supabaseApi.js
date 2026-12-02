@@ -88,6 +88,14 @@ async function server(path, body) {
   return json;
 }
 
+// selo de verificado (consulta separada para não mexer nas funções de busca)
+async function withVerified(rows) {
+  if (!rows?.length) return rows;
+  const { data } = await supabase.rpc('verified_ids', { p_ids: rows.map((r) => r.id) });
+  const set = new Set(data || []);
+  return rows.map((r) => ({ ...r, verified: set.has(r.id) }));
+}
+
 async function uploadTo(bucket, path, file, opts) {
   const blob = file.type?.startsWith('image/') ? await compressImage(file, opts) : file;
   unwrap(await supabase.storage.from(bucket).upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false, cacheControl: '31536000' }));
@@ -245,7 +253,7 @@ export const api = {
 
   // ---------------- Descoberta ----------------
   async nearby({ filters = {}, offset = 0, limit = 60, explore = null } = {}) {
-    return unwrap(
+    const rows = unwrap(
       await supabase.rpc('nearby_profiles', {
         p_lat: explore?.lat ?? null,
         p_lng: explore?.lng ?? null,
@@ -253,12 +261,13 @@ export const api = {
         p_limit: limit,
         p_offset: offset,
       }),
-    );
+    ) || [];
+    return withVerified(rows);
   },
   async getProfile(id) {
     const p = unwrap(await supabase.rpc('get_profile', { p_id: id }));
     if (!p) throw new AppError('NOT_FOUND');
-    return p;
+    return (await withVerified([p]))[0];
   },
   async myViewers() {
     return unwrap(await supabase.rpc('my_viewers'));
@@ -497,6 +506,24 @@ export const api = {
   async adminUser(id) { return unwrap(await supabase.rpc('admin_user', { p_id: id })); },
   async adminSearch(q) { return unwrap(await supabase.rpc('admin_search', { p_q: q })) || []; },
   async adminModerate(id, action, note = '') { return unwrap(await supabase.rpc('admin_moderate', { p_user: id, p_action: action, p_note: note })); },
+  // Verificação por selfie
+  async myVerification() { return unwrap(await supabase.rpc('my_verification')); },
+  async submitVerification(file, gesture) {
+    const id = await myId();
+    const path = `${id}/${Date.now()}.jpg`;
+    await uploadTo('verifications', path, file, { max: 1280, quality: 0.85 });
+    const r = unwrap(await supabase.rpc('verification_submit', { p_path: path, p_gesture: gesture }));
+    (r?.notify || []).forEach((uid) => sendPushToUser(uid, { title: '🛡️ Nova verificação', body: 'Uma selfie aguarda revisão', url: '/admin', kind: 'verification' }));
+    return r;
+  },
+  async adminVerifications(status = 'pending') {
+    const rows = unwrap(await supabase.rpc('admin_verifications', { p_status: status })) || [];
+    if (!rows.length) return rows;
+    const urls = await signed('verifications', rows.map((r) => r.selfie_path), 600);
+    return rows.map((r, i) => ({ ...r, selfie_url: urls[i] }));
+  },
+  async adminVerify(id, approve, reason = '') { unwrap(await supabase.rpc('admin_verify', { p_request: id, p_approve: approve, p_reason: reason })); },
+
   // Fale com a equipe
   async supportMyTicket() { return unwrap(await supabase.rpc('support_my_ticket')); },
   async supportSend(body) {

@@ -34,6 +34,7 @@ import Viewers from './pages/Viewers';
 import Stories from './pages/Stories';
 import Admin from './pages/Admin';
 import Support from './pages/Support';
+import Verify from './pages/Verify';
 
 const TAB_ROUTES = ['/', '/mapa', '/agora', '/chats', '/perfil'];
 
@@ -229,6 +230,7 @@ function Shell() {
       <Route path="config" element={<Settings />} />
       <Route path="admin" element={<Admin />} />
       <Route path="suporte" element={<Support />} />
+      <Route path="verificar" element={<Verify />} />
       <Route path="pro" element={<Pro />} />
       <Route path="visitas" element={<Viewers />} />
       <Route path="stories/:authorId" element={<Stories />} />

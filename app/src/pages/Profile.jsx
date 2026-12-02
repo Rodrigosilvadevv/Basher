@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Settings2, Pencil, LockKeyhole, Eye, Crown, ChevronRight, ImagePlus, X, Plus, CirclePlay } from 'lucide-react';
+import { Settings2, Pencil, LockKeyhole, Eye, Crown, ChevronRight, ImagePlus, X, Plus, CirclePlay, BadgeCheck } from 'lucide-react';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
@@ -75,13 +75,16 @@ export default function Profile() {
             <Avatar src={p.avatar_url} name={p.display_name} size={104} ring={hasStory || status?.is_pro} />
             {hasStory && <span className="me-story"><CirclePlay size={14} /></span>}
           </button>
-          <h1>{p.display_name}{age ? <span className="age">{age}</span> : null}</h1>
+          <h1>{p.display_name}{age ? <span className="age">{age}</span> : null}{p.verified_at && <BadgeCheck size={22} className="verified-badge" aria-label="Verificado" />}</h1>
           <div className="row" style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 6 }}>
             {positionLabel(p.sex_position) && <span className="badge glass">{positionLabel(p.sex_position)}</span>}
             {status?.is_pro && <span className="badge pro"><Crown />PRO</span>}
           </div>
           {p.status_text && <p className="muted small" style={{ marginTop: 8 }}>“{p.status_text}”</p>}
-          <button className="btn btn-glass btn-sm" style={{ marginTop: 14 }} onClick={() => nav('/perfil/editar')}><Pencil size={15} /> Editar perfil</button>
+          <div className="row" style={{ justifyContent: 'center', gap: 8, marginTop: 14 }}>
+            <button className="btn btn-glass btn-sm" onClick={() => nav('/perfil/editar')}><Pencil size={15} /> Editar perfil</button>
+            {!p.verified_at && <button className="btn btn-glass btn-sm" onClick={() => nav('/verificar')}><BadgeCheck size={15} color="#60a5fa" /> Verificar perfil</button>}
+          </div>
         </div>
 
         <div className="me-stats">

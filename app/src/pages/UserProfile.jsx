@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { MessageCircle, LockKeyhole, KeyRound, Ellipsis, Ban, Flag, Sparkles, Ruler, Weight, HeartHandshake, MapPin, Clock, CirclePlay, Crown, ShieldPlus } from 'lucide-react';
+import { MessageCircle, LockKeyhole, KeyRound, Ellipsis, Ban, Flag, Sparkles, Ruler, Weight, HeartHandshake, MapPin, Clock, CirclePlay, Crown, ShieldPlus , BadgeCheck } from 'lucide-react';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
@@ -111,7 +111,7 @@ export default function UserProfile() {
             {p.has_story && (
               <button className="story-pill" onClick={() => nav(`/stories/${p.id}`)}><CirclePlay size={15} /> Ver story</button>
             )}
-            <h1>{p.display_name}{p.age ? <span className="age">{p.age}</span> : null}</h1>
+            <h1>{p.display_name}{p.age ? <span className="age">{p.age}</span> : null}{p.verified && <BadgeCheck size={22} className="verified-badge" aria-label="Perfil verificado por selfie" />}</h1>
             <div className="row wrap-row">
               <span className={`badge ${p.online ? 'online' : 'glass'}`}>{p.online && <i className="dot-online" />}{lastSeen(p.last_active, p.online)}</span>
               {p.distance_m != null && <span className="badge glass"><MapPin />{formatDistance(p.distance_m)}</span>}

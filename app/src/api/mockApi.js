@@ -822,6 +822,8 @@ export const api = {
     return { ready: Promise.resolve(), send: () => {}, close: () => {} };
   },
   async adminIsAdmin() { return false; },
+  async myVerification() { return load().verification || { verified: false, status: null }; },
+  async submitVerification() { await wait(600); mut((d) => (d.verification = { verified: false, status: 'pending' })); return { ok: true }; },
   async supportMyTicket() { return load().support || null; },
   async supportSend(body) {
     mut((d) => {
