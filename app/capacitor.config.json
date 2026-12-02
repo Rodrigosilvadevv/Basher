@@ -11,7 +11,28 @@
     "scheme": "Basher"
   },
   "plugins": {
-    "StatusBar": { "style": "DARK", "overlaysWebView": true },
-    "LocalNotifications": { "iconColor": "#8B5CF6" }
+    "StatusBar": {
+      "style": "DARK",
+      "overlaysWebView": true
+    },
+    "LocalNotifications": {
+      "iconColor": "#8B5CF6"
+    },
+    "Keyboard": {
+      "resize": "native",
+      "resizeOnFullScreen": true,
+      "style": "DARK"
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
+  },
+  "android": {
+    "backgroundColor": "#07050b",
+    "allowMixedContent": false
   }
 }

@@ -16,6 +16,8 @@ import Avatar from '../components/Avatar';
 import PinLock from '../components/PinLock';
 import { SwitchRow } from '../components/Switch';
 import { useProGate } from '../components/Upsell';
+import { MyReferral, RedeemReferral } from '../components/Referral';
+import { CheckCheck } from 'lucide-react';
 
 export default function Settings() {
   const nav = useNavigate();
@@ -41,6 +43,7 @@ export default function Settings() {
 
   const setPriv = async (patch) => {
     if (patch.incognito && !pro) return gate('invisivel');
+    if (patch.hide_read_receipts && !pro) return gate('visto');
     try {
       const next = await api.updatePrivate(patch);
       setMe({ ...me, private: { ...me.private, ...next } });
@@ -109,12 +112,14 @@ export default function Settings() {
           <div className="list">
             <button className="list-item" onClick={() => nav('/pro')}>
               <Crown />
-              <span className="txt"><b>{pro ? 'Basher Pro ativo' : 'Basher grátis'}</b><small>{pro && status?.pro_until ? `Renova em ${new Date(status.pro_until).toLocaleDateString('pt-BR')}` : 'Conheça o Pro'}</small></span>
+              <span className="txt"><b>{pro ? 'Basher Pro ativo' : 'Basher grátis'}</b><small>{pro && status?.pro_until ? `${status?.pro_source === 'referral' ? 'Válido até' : 'Renova em'} ${new Date(status.pro_until).toLocaleDateString('pt-BR')}` : 'Conheça o Pro'}</small></span>
               <ChevronRight size={18} className="faint" />
             </button>
-            {pro && !env.DEMO && <a className="list-item" href={manageSubscriptionsUrl} target="_blank" rel="noreferrer"><Smartphone /><span className="txt">Gerenciar assinatura na Apple</span></a>}
+            {pro && !env.DEMO && status?.pro_source !== 'referral' && <a className="list-item" href={manageSubscriptionsUrl} target="_blank" rel="noreferrer"><Smartphone /><span className="txt">Gerenciar assinatura na Apple</span></a>}
             <button className="list-item" onClick={doRestore}><RefreshCw /><span className="txt">Restaurar compras</span></button>
           </div>
+          <div style={{ marginTop: 12 }}><MyReferral /></div>
+          <div style={{ marginTop: 12 }}><RedeemReferral /></div>
         </div>
 
         <div className="section">
@@ -123,6 +128,7 @@ export default function Settings() {
             <SwitchRow icon={<MapPin size={20} color="#c4a6ff" />} title="Esconder distância" text="Você some do mapa e sua distância não aparece." on={pr.hide_distance} onChange={(v) => setPriv({ hide_distance: v })} />
             <SwitchRow icon={<UserRound size={20} color="#c4a6ff" />} title="Esconder idade" on={pr.hide_age} onChange={(v) => setPriv({ hide_age: v })} />
             <SwitchRow icon={<EyeOff size={20} color="#c4a6ff" />} title="Modo invisível" text="Fora da grade e das visitas. Só quem você chamar te vê." pro on={pr.incognito} onChange={(v) => setPriv({ incognito: v })} />
+            <SwitchRow icon={<CheckCheck size={20} color="#c4a6ff" />} title="Esconder “visto”" text="Ninguém vê quando você leu. Você também não vê o dos outros." pro on={pr.hide_read_receipts} onChange={(v) => setPriv({ hide_read_receipts: v })} />
             <SwitchRow icon={<ScanEye size={20} color="#c4a6ff" />} title="Modo discreto" text="Fotos desfocadas na tela até você tocar. Bom para lugares públicos." on={settings.discreet} onChange={(v) => updateSettings({ discreet: v })} />
             <SwitchRow icon={<LockKeyhole size={20} color="#c4a6ff" />} title="Bloqueio por PIN" text="Pede um PIN ao abrir o app. Toque duas vezes no logo para travar na hora." on={!!settings.pinHash} onChange={(v) => (v ? setSheet('pin') : updateSettings({ pinHash: null }))} />
             <button className="list-item" onClick={openBlocked}><Ban /><span className="txt">Perfis bloqueados</span><ChevronRight size={18} className="faint" /></button>

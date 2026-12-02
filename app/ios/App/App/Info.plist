@@ -47,7 +47,9 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>O Basher usa sua localização para mostrar pessoas próximas. Sua posição exata nunca é salva.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>O Basher usa a câmera para você adicionar fotos ao perfil e aos álbuns privados.</string>
+	<string>O Basher usa a câmera para fotos do perfil, álbuns privados e ligações de vídeo.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>O Basher usa o microfone nas ligações de voz e vídeo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>O Basher acessa sua galeria para você escolher fotos para o perfil e álbuns privados.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
@@ -96,5 +98,10 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+		<string>audio</string>
+	</array>
 </dict>
 </plist>

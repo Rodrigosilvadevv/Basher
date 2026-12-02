@@ -9,6 +9,7 @@ import { env } from '../lib/env';
 import { PRODUCTS, PRO_FEATURES } from '../config/plans';
 import { buy, restore, loadPrices, manageSubscriptionsUrl } from '../services/purchases';
 import TopBar from '../components/TopBar';
+import { MyReferral, RedeemReferral } from '../components/Referral';
 import { tap } from '../lib/haptics';
 
 const REASONS = {
@@ -19,6 +20,7 @@ const REASONS = {
   limite: 'Veja todo mundo por perto, sem limite.',
   albuns: 'Envie seus álbuns privados sem limite.',
   grupos: 'Crie grupos sem pagar por cada um.',
+  visto: 'Leia mensagens sem mostrar o “visto”.',
 };
 
 export default function Pro() {
@@ -66,7 +68,7 @@ export default function Pro() {
         <div className="pro-hero">
           <div className="pro-crown"><Icons.Crown size={38} /></div>
           <h1>basher <span className="serif grad-text">pro</span></h1>
-          <p className="muted">{pro ? `Ativo até ${new Date(status.pro_until).toLocaleDateString('pt-BR')}. Aproveite tudo 💜` : reason || 'Tudo liberado. Sem limites, do seu jeito.'}</p>
+          <p className="muted">{pro ? `Ativo até ${new Date(status.pro_until).toLocaleDateString('pt-BR')}${status.pro_source === 'referral' ? ' (presente de indicação)' : ''}. Aproveite tudo 💜` : reason || 'Tudo liberado. Sem limites, do seu jeito.'}</p>
         </div>
 
         <div className="pad">
@@ -104,7 +106,9 @@ export default function Pro() {
               </p>
             </>
           )}
-          {pro && !env.DEMO && <a className="btn btn-glass btn-block" href={manageSubscriptionsUrl} target="_blank" rel="noreferrer">Gerenciar assinatura</a>}
+          <div style={{ margin: '18px 0' }}><MyReferral /></div>
+          <div style={{ margin: '18px 0' }}><RedeemReferral /></div>
+          {pro && !env.DEMO && status?.pro_source !== 'referral' && <a className="btn btn-glass btn-block" href={manageSubscriptionsUrl} target="_blank" rel="noreferrer">Gerenciar assinatura</a>}
 
           <div className="section">
             <div className="section-title">Compras avulsas</div>

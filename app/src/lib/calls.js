@@ -1,0 +1,294 @@
+// Ligações de voz e vídeo (WebRTC).
+// - Conversa direta: 1 para 1. Grupo: malha (cada um conecta com cada um) — bom até ~6 pessoas.
+// - A sinalização (oferta/resposta/ICE) passa por um canal do Supabase Realtime da própria chamada.
+// - Áudio/vídeo vão direto entre os aparelhos (criptografados pelo WebRTC); com TURN quando a rede bloqueia.
+import { create } from 'zustand';
+import { api } from '../api';
+import { env } from './env';
+import { toast } from '../store/useApp';
+import { errorMessage } from './errors';
+import { sendPushToUser } from '../services/notifications';
+
+const RING_MS = 45000;
+
+function iceServers() {
+  const list = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+  if (env.TURN_URLS) {
+    list.push({ urls: env.TURN_URLS.split(',').map((x) => x.trim()), username: env.TURN_USERNAME, credential: env.TURN_CREDENTIAL });
+  }
+  return list;
+}
+
+export const useCall = create((set) => ({
+  call: null, // { id, conversation_id, kind, title, avatar, incoming, status, startedAt }
+  local: null,
+  remotes: {}, // userId -> MediaStream
+  muted: false,
+  cameraOff: false,
+  set: (patch) => set(patch),
+}));
+
+let engine = null;
+
+class CallEngine {
+  constructor(call, myId) {
+    this.call = call;
+    this.myId = myId;
+    this.peers = new Map(); // userId -> RTCPeerConnection
+    this.pendingIce = new Map();
+    this.closed = false;
+  }
+
+  async media() {
+    const video = this.call.kind === 'video';
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: video ? { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 1280 } } : false,
+    });
+    this.facing = 'user';
+    useCall.getState().set({ local: this.stream });
+  }
+
+  async join() {
+    this.sig = api.callChannel(this.call.id, (msg) => this.onSignal(msg));
+    await this.sig.ready;
+    this.sig.send({ type: 'join', from: this.myId });
+  }
+
+  peer(userId) {
+    let pc = this.peers.get(userId);
+    if (pc) return pc;
+    pc = new RTCPeerConnection({ iceServers: iceServers() });
+    this.stream?.getTracks().forEach((t) => pc.addTrack(t, this.stream));
+    pc.onicecandidate = (e) => e.candidate && this.sig.send({ type: 'ice', from: this.myId, to: userId, candidate: e.candidate.toJSON() });
+    pc.ontrack = (e) => {
+      const remotes = { ...useCall.getState().remotes, [userId]: e.streams[0] };
+      useCall.getState().set({ remotes });
+      this.markActive();
+    };
+    pc.onconnectionstatechange = () => {
+      if (['failed', 'closed'].includes(pc.connectionState)) this.dropPeer(userId);
+      if (pc.connectionState === 'disconnected') setTimeout(() => pc.connectionState === 'disconnected' && this.dropPeer(userId), 8000);
+    };
+    this.peers.set(userId, pc);
+    return pc;
+  }
+
+  async flushIce(userId) {
+    const pc = this.peers.get(userId);
+    for (const c of this.pendingIce.get(userId) || []) await pc.addIceCandidate(c).catch(() => {});
+    this.pendingIce.delete(userId);
+  }
+
+  async onSignal(m) {
+    if (this.closed || m.from === this.myId || (m.to && m.to !== this.myId)) return;
+    try {
+      if (m.type === 'join') {
+        // quem já está na chamada oferece para quem chegou
+        const pc = this.peer(m.from);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        this.sig.send({ type: 'offer', from: this.myId, to: m.from, sdp: pc.localDescription });
+      } else if (m.type === 'offer') {
+        const pc = this.peer(m.from);
+        await pc.setRemoteDescription(m.sdp);
+        await this.flushIce(m.from);
+        const ans = await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        this.sig.send({ type: 'answer', from: this.myId, to: m.from, sdp: pc.localDescription });
+      } else if (m.type === 'answer') {
+        const pc = this.peers.get(m.from);
+        if (pc && pc.signalingState === 'have-local-offer') {
+          await pc.setRemoteDescription(m.sdp);
+          await this.flushIce(m.from);
+        }
+      } else if (m.type === 'ice') {
+        const pc = this.peers.get(m.from);
+        if (pc?.remoteDescription) await pc.addIceCandidate(m.candidate).catch(() => {});
+        else this.pendingIce.set(m.from, [...(this.pendingIce.get(m.from) || []), m.candidate]);
+      } else if (m.type === 'leave') {
+        this.dropPeer(m.from);
+      }
+    } catch (e) {
+      console.warn('[call] sinal', e);
+    }
+  }
+
+  markActive() {
+    const { call } = useCall.getState();
+    if (call && call.status !== 'active') {
+      useCall.getState().set({ call: { ...call, status: 'active', startedAt: Date.now() } });
+      clearTimeout(this.ringTimer);
+      if (!call.incoming) api.updateCall(call.id, 'active').catch(() => {});
+    }
+  }
+
+  dropPeer(userId) {
+    this.peers.get(userId)?.close();
+    this.peers.delete(userId);
+    const remotes = { ...useCall.getState().remotes };
+    delete remotes[userId];
+    useCall.getState().set({ remotes });
+    // conversa direta: o outro saiu → encerra
+    if (!this.call.is_group && !this.peers.size && useCall.getState().call?.status === 'active') endCall('ended');
+  }
+
+  close() {
+    this.closed = true;
+    clearTimeout(this.ringTimer);
+    try { this.sig?.send({ type: 'leave', from: this.myId }); } catch { /* noop */ }
+    this.peers.forEach((pc) => pc.close());
+    this.peers.clear();
+    this.stream?.getTracks().forEach((t) => t.stop());
+    setTimeout(() => this.sig?.close(), 300);
+  }
+}
+
+const reasonText = {
+  CALL_NEEDS_CHAT: 'Vocês precisam trocar mensagens antes de ligar.',
+  CALLS_DISABLED: 'Essa pessoa não está recebendo ligações nesta conversa.',
+  NO_TARGETS: 'Ninguém do grupo está recebendo ligações agora.',
+  BLOCKED: 'Não é possível ligar para este perfil.',
+  NOT_MEMBER: 'Você não participa desta conversa.',
+};
+export const callErrorText = (code) => reasonText[code] || 'Não foi possível ligar agora.';
+
+function mediaError(e) {
+  if (e?.name === 'NotAllowedError') return 'Permita o acesso ao microfone (e à câmera) nos ajustes do aparelho.';
+  if (e?.name === 'NotFoundError') return 'Microfone ou câmera não encontrados.';
+  return errorMessage(e);
+}
+
+// ── API usada pelas telas ────────────────────────────────────────────────────
+export async function startCall({ conv, kind, me, myName }) {
+  if (useCall.getState().call) return toast('Você já está numa ligação', 'error');
+  if (!navigator.mediaDevices?.getUserMedia) return toast('Este aparelho não suporta ligações pelo app', 'error');
+  const check = await api.canCall(conv.id).catch(() => ({ ok: false }));
+  if (!check?.ok) return toast(callErrorText(check?.reason), 'error');
+
+  const base = {
+    conversation_id: conv.id, kind, incoming: false, status: 'calling', is_group: conv.is_group,
+    title: conv.is_group ? conv.title : conv.other?.display_name, avatar: conv.is_group ? null : conv.other?.avatar_url,
+  };
+  useCall.getState().set({ call: { ...base, id: null }, remotes: {}, muted: false, cameraOff: false });
+  try {
+    const row = await api.startCall(conv.id, kind);
+    const call = { ...base, id: row.id };
+    useCall.getState().set({ call });
+    engine = new CallEngine(call, me);
+    await engine.media();
+    await engine.join();
+    (row.targets || []).forEach((uid) => sendPushToUser(uid, {
+      title: conv.is_group ? `${conv.title}` : myName,
+      body: conv.is_group ? `📞 ${myName} começou uma ligação ${kind === 'video' ? 'de vídeo' : 'de voz'}` : `📞 Ligação ${kind === 'video' ? 'de vídeo' : 'de voz'}`,
+      url: `/chat/${conv.id}`, conversation_id: conv.id, kind: 'call',
+    }));
+    engine.ringTimer = setTimeout(() => {
+      if (useCall.getState().call?.status === 'calling') { toast('Ninguém atendeu'); endCall('missed'); }
+    }, RING_MS);
+  } catch (e) {
+    toast(e?.name ? mediaError(e) : callErrorText(e?.message) || errorMessage(e), 'error');
+    endCall('ended');
+  }
+}
+
+// chamada recebida (vinda do tempo real ou ao abrir pela notificação)
+export function ringIncoming(row, conv) {
+  const cur = useCall.getState().call;
+  if (cur) return; // já ocupado
+  if (Date.now() - new Date(row.created_at).getTime() > RING_MS) return;
+  useCall.getState().set({
+    call: {
+      id: row.id, conversation_id: row.conversation_id, kind: row.kind, incoming: true, status: 'ringing',
+      is_group: conv?.is_group, caller_id: row.caller_id,
+      title: conv?.title || 'Ligação', avatar: conv?.avatar_url || null,
+    },
+    remotes: {}, muted: false, cameraOff: false,
+  });
+  vibrate(true);
+  clearTimeout(ringTimeout);
+  ringTimeout = setTimeout(() => { if (useCall.getState().call?.status === 'ringing') endCall('missed', true); }, RING_MS);
+}
+let ringTimeout = null;
+let vibTimer = null;
+function vibrate(on) {
+  clearInterval(vibTimer);
+  if (on && navigator.vibrate) vibTimer = setInterval(() => navigator.vibrate?.([400, 200, 400]), 2000);
+}
+
+export async function acceptCall(me) {
+  const { call } = useCall.getState();
+  if (!call) return;
+  vibrate(false);
+  clearTimeout(ringTimeout);
+  useCall.getState().set({ call: { ...call, status: 'connecting' } });
+  try {
+    engine = new CallEngine(call, me);
+    await engine.media();
+    await engine.join();
+    api.updateCall(call.id, 'active').catch(() => {});
+  } catch (e) {
+    toast(mediaError(e), 'error');
+    endCall('ended');
+  }
+}
+
+export function declineCall() {
+  const { call } = useCall.getState();
+  vibrate(false);
+  clearTimeout(ringTimeout);
+  // em grupo recusar só para de tocar para mim
+  if (call && !call.is_group) api.updateCall(call.id, 'declined').catch(() => {});
+  useCall.getState().set({ call: null, local: null, remotes: {} });
+}
+
+export function endCall(status = 'ended', localOnly = false) {
+  const { call } = useCall.getState();
+  vibrate(false);
+  clearTimeout(ringTimeout);
+  engine?.close();
+  engine = null;
+  // direto: avisa o outro lado; grupo: só quem começou encerra quando ninguém atendeu
+  if (call?.id && !localOnly && (!call.is_group || status === 'missed')) api.updateCall(call.id, status).catch(() => {});
+  useCall.getState().set({ call: null, local: null, remotes: {} });
+}
+
+// mudanças vindas do banco (o outro recusou/desligou)
+export function onCallRowUpdate(row) {
+  const { call } = useCall.getState();
+  if (!call || call.id !== row.id) return;
+  if (['ended', 'declined', 'missed'].includes(row.status)) {
+    if (!call.is_group || call.status === 'ringing') {
+      if (row.status === 'declined' && !call.incoming) toast('Ligação recusada');
+      endCall(row.status, true);
+    }
+  }
+}
+
+export function toggleMute() {
+  const s = useCall.getState();
+  s.local?.getAudioTracks().forEach((t) => (t.enabled = s.muted));
+  s.set({ muted: !s.muted });
+}
+export function toggleCamera() {
+  const s = useCall.getState();
+  s.local?.getVideoTracks().forEach((t) => (t.enabled = s.cameraOff));
+  s.set({ cameraOff: !s.cameraOff });
+}
+export async function flipCamera() {
+  if (!engine?.stream) return;
+  const facing = engine.facing === 'user' ? 'environment' : 'user';
+  try {
+    const ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } });
+    const track = ns.getVideoTracks()[0];
+    const old = engine.stream.getVideoTracks()[0];
+    engine.peers.forEach((pc) => pc.getSenders().find((x) => x.track?.kind === 'video')?.replaceTrack(track));
+    engine.stream.removeTrack(old);
+    old.stop();
+    engine.stream.addTrack(track);
+    engine.facing = facing;
+    useCall.getState().set({ local: new MediaStream(engine.stream.getTracks()) });
+  } catch (e) {
+    toast(mediaError(e), 'error');
+  }
+}

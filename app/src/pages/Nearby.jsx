@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SlidersHorizontal, Globe, MapPinOff, RefreshCw, Crown, X, Navigation2 } from 'lucide-react';
+import { SlidersHorizontal, Globe, MapPinOff, RefreshCw, Crown, X, Navigation2, Search, MapPin } from 'lucide-react';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
 import { vibeScore } from '../lib/vibe';
 import { LIMITS } from '../config/plans';
 import { POSITIONS, TRIBES, LOOKING_FOR } from '../config/options';
-import { EXPLORE_CITIES } from '../services/location';
+import { searchCities } from '../services/location';
 import Logo from '../components/Logo';
 import ProfileCard from '../components/ProfileCard';
 import StoriesBar from '../components/StoriesBar';
@@ -16,6 +16,7 @@ import { SwitchRow } from '../components/Switch';
 import Upsell, { useProGate } from '../components/Upsell';
 import Empty from '../components/Empty';
 import { tap } from '../lib/haptics';
+import { invalidateStories } from '../lib/storyCache';
 
 const PAGE = 60;
 
@@ -97,6 +98,7 @@ export default function Nearby() {
     setStoryBusy(true);
     try {
       await api.createStory(file);
+      invalidateStories(me?.id);
       toast('Story publicado por 24h', 'success');
       loadTray();
     } catch (e) {
@@ -193,21 +195,9 @@ export default function Nearby() {
 
       <FilterSheet open={sheet === 'filters'} onClose={() => setSheet(null)} filters={filters} setFilters={setFilters} reset={resetFilters} pro={pro} gate={gate} />
       <Sheet open={sheet === 'explore'} onClose={() => setSheet(null)} title="Explorar cidades">
-        <p className="muted small" style={{ marginBottom: 14 }}>Veja e converse com quem está em outra cidade antes de chegar lá.</p>
-        <div className="list">
-          {explore && (
-            <button className="list-item" onClick={() => { setExplore(null); setSheet(null); }}>
-              <Navigation2 size={20} /><span className="txt"><b>Minha localização</b></span>
-            </button>
-          )}
-          {EXPLORE_CITIES.map((c) => (
-            <button key={c.name} className="list-item" onClick={() => { setExplore(c); setSheet(null); }}>
-              <Globe size={20} />
-              <span className="txt">{c.name}</span>
-              {explore?.name === c.name && <span className="end">ativo</span>}
-            </button>
-          ))}
-        </div>
+        <CitySearch open={sheet === 'explore'} explore={explore}
+          onPick={(c) => { setExplore(c); setSheet(null); }}
+          onReset={() => { setExplore(null); setSheet(null); }} />
       </Sheet>
     </div>
   );
@@ -244,5 +234,48 @@ function FilterSheet({ open, onClose, filters, setFilters, reset, pro, gate }) {
         <div className="field"><span>Tribos</span><Chips options={TRIBES} value={f.tribes} onChange={(v) => upd({ tribes: v })} locked={!pro} onLocked={() => { onClose(); gate('filtros'); }} /></div>
       </div>
     </Sheet>
+  );
+}
+
+function CitySearch({ open, explore, onPick, onReset }) {
+  const [q, setQ] = useState('');
+  const [res, setRes] = useState([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) { setQ(''); setRes([]); } }, [open]);
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { setRes([]); setBusy(false); return; }
+    const ctrl = new AbortController();
+    setBusy(true);
+    const t = setTimeout(() => {
+      searchCities(term, ctrl.signal).then(setRes).catch(() => {}).finally(() => setBusy(false));
+    }, 350);
+    return () => { clearTimeout(t); ctrl.abort(); };
+  }, [q]);
+  return (
+    <>
+      <p className="muted small" style={{ marginBottom: 12 }}>Veja e converse com quem está em outra cidade antes de chegar lá.</p>
+      <div className="city-search">
+        <Search size={18} />
+        <input className="input" autoFocus placeholder="Pesquisar cidade…" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" autoCorrect="off" />
+      </div>
+      <div className="list">
+        {explore && (
+          <button className="list-item" onClick={onReset}>
+            <Navigation2 size={20} /><span className="txt"><b>Voltar para minha localização</b><small>Explorando {explore.name}</small></span>
+          </button>
+        )}
+        {busy && !res.length && <div className="center" style={{ padding: 16 }}><span className="spinner" /></div>}
+        {!busy && q.trim().length >= 2 && !res.length && <p className="faint small" style={{ padding: 12 }}>Nenhuma cidade encontrada.</p>}
+        {res.map((c) => (
+          <button key={`${c.name}-${c.lat}-${c.lng}`} className="list-item" onClick={() => onPick({ name: c.name, lat: c.lat, lng: c.lng })}>
+            <MapPin size={20} />
+            <span className="txt">{c.name}{c.region && <small>{c.region}</small>}</span>
+            {explore?.name === c.name && <span className="end">ativo</span>}
+          </button>
+        ))}
+        {q.trim().length < 2 && <p className="faint small" style={{ padding: '8px 4px' }}><Globe size={13} style={{ verticalAlign: -2 }} /> Digite pelo menos 2 letras. Funciona com qualquer cidade do mundo.</p>}
+      </div>
+    </>
   );
 }

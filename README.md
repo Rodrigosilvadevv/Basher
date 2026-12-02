@@ -152,8 +152,49 @@ Como funciona: o app compra pelo StoreKit 2 enviando o ID do usuário como `appA
 - **App Store**: fotos públicas sem nudez (moderação + denúncia), bloquear/denunciar em todo perfil e conversa, compras digitais só pela Apple, Sign in with Apple junto com Google, link de Termos e Privacidade na tela do Pro.
 - Os textos em `app/public/legal/` são **modelos**: revise com um advogado e complete razão social, CNPJ e encarregado (DPO).
 
-## 7. Próximos passos sugeridos
+## 7. Novidades (dez/2026)
 
-- Notificações push (APNs) para mensagens e faíscas.
+Rode no SQL Editor: `supabase/migrations/20261202000000_calls_receipts_referral_push.sql` e publique a função:
+`supabase functions deploy push-notify`.
+
+- **Ligações de voz e vídeo** (conversa e grupo, WebRTC). Só liga quem já trocou mensagem com a pessoa; cada um pode desligar "Receber ligações" por conversa (menu ⋯). Em produção configure um TURN (`VITE_TURN_URLS`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL`) — sem ele parte das redes móveis não conecta.
+- **Visto** (✓ enviada / ✓✓ azul vista). Pro pode esconder em Configurações › Privacidade.
+- **ID Pro**: todo Pro ganha um número de 7 dígitos. Conta nova digita em até 2 dias (no cadastro, no Pro ou em Configurações) e ganha 30 dias de Pro (ajuste em `app_config`: `referral_window_hours`, `referral_days`).
+- **Silenciar** conversa/grupo: segure a conversa na lista ou use o menu ⋯. Silenciado não recebe push.
+- **Explorar**: busca de qualquer cidade (OpenStreetMap). Para muito volume, troque por um geocoder pago em `services/location.js`.
+
+### Push de produção (App Store e Google Play)
+
+Secrets da Edge Function `push-notify` (Supabase → Edge Functions → Secrets):
+
+| Secret | Valor |
+| --- | --- |
+| `APNS_KEY_P8` | conteúdo da chave .p8 (Apple Developer → Keys → Apple Push Notifications service) |
+| `APNS_KEY_ID`, `APNS_KEY_TEAM_ID` | ID da chave e Team ID |
+| `APNS_BUNDLE_ID` | `br.com.basher.app` |
+| `APNS_ENV` | `production` (App Store e TestFlight). Builds do Xcode caem automaticamente no sandbox. |
+| `FCM_SERVICE_ACCOUNT` | JSON da conta de serviço do Firebase (Configurações do projeto → Contas de serviço → Gerar chave) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_EMAIL` | só para o site/PWA |
+
+iPhone: `App.entitlements` já está com `aps-environment = production`; no Xcode ative **Push Notifications** e **Background Modes › Remote notifications**.
+
+### Android
+
+```bash
+cd app
+npm install
+npm run build
+npx cap add android            # primeira vez
+node scripts/android-setup.mjs # permissões, teclado, deep link, canal de notificação
+# copie o google-services.json do Firebase para android/app/
+npx cap sync android
+npx cap open android           # gere o .aab assinado para a Play Store
+```
+
+No Firebase crie o app Android `br.com.basher.app`. Compras no Android ainda não estão ligadas (o plano Pro hoje é só pela Apple).
+
+## 8. Próximos passos sugeridos
+
+- CallKit (iPhone) / ConnectionService (Android) para a ligação tocar com o app fechado como uma chamada de telefone (hoje chega como notificação).
 - Painel de moderação (tabela `reports` já existe) e filtro automático de nudez nas fotos públicas.
 - Ícone alternativo discreto no iPhone.

@@ -13,6 +13,8 @@ import TabBar from './components/TabBar';
 import Toasts from './components/Toasts';
 import PinLock from './components/PinLock';
 import { SafeDateBanner } from './components/SafeDate';
+import CallScreen from './components/CallScreen';
+import { ringIncoming, onCallRowUpdate } from './lib/calls';
 import Login from './pages/Login';
 import Onboarding from './pages/Onboarding';
 import Nearby from './pages/Nearby';
@@ -99,8 +101,9 @@ function useLiveApp() {
     const off = api.subscribeInbox((e) => {
       const me = useApp.getState().me;
       if (e.type === 'message' && e.row?.sender_id !== me?.id) {
-        if (!path.current.startsWith(`/chat/${e.row.conversation_id}`)) toast('💬 Nova mensagem', 'info');
         count();
+        const muted = useApp.getState().convCache.find((c) => c.id === e.row.conversation_id)?.muted;
+        if (!muted && !path.current.startsWith(`/chat/${e.row.conversation_id}`)) toast('💬 Nova mensagem', 'info');
       }
       if (e.type === 'tap' && e.row?.to_id === me?.id) toast('⚡ Alguém te mandou uma faísca', 'info');
       if (e.type === 'album_request' && e.row?.owner_id === me?.id) toast('🔑 Novo pedido de álbum', 'info');
@@ -108,6 +111,31 @@ function useLiveApp() {
     const t = setInterval(count, 60000);
     return () => { off(); clearInterval(t); };
   }, [setUnread]);
+
+  // ligações recebidas (e as que já estavam tocando quando o app abriu pela notificação)
+  useEffect(() => {
+    const ring = async (row) => {
+      const me = useApp.getState().me;
+      if (!row || row.status !== 'ringing' || row.caller_id === me?.id || !(row.targets || []).includes(me?.id)) return;
+      try {
+        const c = await api.conversation(row.conversation_id);
+        if (c.calls_enabled === false) return;
+        ringIncoming(row, { is_group: c.is_group, title: c.is_group ? c.title : c.other?.display_name, avatar_url: c.is_group ? null : c.other?.avatar_url });
+      } catch { /* conversa indisponível */ }
+    };
+    api.pendingCalls().then((rows) => rows?.[0] && ring(rows[0])).catch(() => {});
+    const off = api.subscribeCalls((e) => (e.type === 'insert' ? ring(e.row) : onCallRowUpdate(e.row)));
+    const onVis = () => document.visibilityState === 'visible' && api.pendingCalls().then((rows) => rows?.[0] && ring(rows[0])).catch(() => {});
+    document.addEventListener('visibilitychange', onVis);
+    return () => { off(); document.removeEventListener('visibilitychange', onVis); };
+  }, []);
+
+  // toque na notificação abre a conversa certa
+  useEffect(() => {
+    const go = (e) => e.detail && nav(e.detail);
+    window.addEventListener('basher:navigate', go);
+    return () => window.removeEventListener('basher:navigate', go);
+  }, [nav]);
 
   // assinaturas renovadas com o app aberto
   useEffect(() => {
@@ -140,6 +168,7 @@ function useLiveApp() {
   // fechar o app): antes só rodava uma vez (deps []), então a segunda conta
   // logada na mesma sessão do app nunca registrava o token e ficava sem push.
   useEffect(() => {
+    if (api.demo) return undefined; // demonstração não tem Supabase
     let lastRegisteredId = null;
     const registerFor = (id) => {
       if (!id || id === lastRegisteredId) return;
@@ -172,6 +201,8 @@ function useLiveApp() {
 function Shell() {
   useLiveApp();
   return (
+    <>
+    <CallScreen />
     <Routes>
       <Route element={<TabsLayout />}>
         <Route index element={<Nearby />} />
@@ -192,6 +223,7 @@ function Shell() {
       <Route path="stories/:authorId" element={<Stories />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }
 

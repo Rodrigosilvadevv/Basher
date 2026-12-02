@@ -123,7 +123,7 @@ function seed() {
   const db = {
     session: null,
     users,
-    ent: { pro_until: null, album_credits: 0, group_credits: 0 },
+    ent: { pro_until: null, album_credits: 0, group_credits: 0, created_at: now() },
     albums: [{ id: 'a-caio', owner_id: 'u1', title: 'Depois das 2h', created_at: ago(5000) },
       { id: 'a-theo', owner_id: 'u2', title: 'Viagem', created_at: ago(9000) }],
     albumItems: [0, 1, 2, 3].map((n) => ({ id: 'ai' + n, album_id: 'a-caio', url: scene(300 + n), media_type: 'image', created_at: ago(4000 - n) }))
@@ -287,6 +287,10 @@ function status() {
     age_verified: !!me()?.private?.age_verified_at,
     onboarded: !!me()?.onboarded,
     suspended: false,
+    pro_source: d.ent.pro_source || 'apple',
+    can_redeem_referral: !d.ent.referral_used && Date.now() - new Date(d.ent.created_at || now()).getTime() < 48 * 3600000,
+    referral_deadline: new Date(new Date(d.ent.created_at || now()).getTime() + 48 * 3600000).toISOString(),
+    hide_read_receipts: !!me()?.private?.hide_read_receipts,
   };
 }
 function directKey(a, b) {
@@ -404,7 +408,7 @@ export const api = {
   async updatePrivate(patch) {
     await wait();
     if (patch.birthdate && ageOf(patch.birthdate) < 18) throw new AppError('UNDERAGE');
-    if (patch.incognito && !isPro()) throw new AppError('PRO_REQUIRED');
+    if ((patch.incognito || patch.hide_read_receipts) && !isPro()) throw new AppError('PRO_REQUIRED');
     mut((d) => Object.assign(d.users[ME].private, patch));
     return me().private;
   },
@@ -704,7 +708,7 @@ export const api = {
       return { role: c.roles?.[id] || (id === c.owner_id ? 'owner' : 'member'), user_id: id, profile: { id, display_name: u?.display_name, avatar_url: u?.avatar_url, last_active: u?.last_active } };
     });
     const other = c.is_group ? null : members.find((m) => m.user_id !== ME)?.profile;
-    return { ...c, members, other, myRole: c.roles?.[ME] || (c.owner_id === ME ? 'owner' : 'member') };
+    return { ...c, members, other, myRole: c.roles?.[ME] || (c.owner_id === ME ? 'owner' : 'member'), muted: !!c.muted, calls_enabled: c.calls_enabled !== false };
   },
   async messages(convId) {
     await wait(120);
@@ -787,6 +791,53 @@ export const api = {
       const c = d.convs.find((x) => x.id === convId);
       c.member_ids = c.member_ids.filter((x) => x !== ME);
     });
+  },
+  async setCallsEnabled(convId, v) {
+    mut((d) => (d.convs.find((x) => x.id === convId).calls_enabled = v));
+  },
+  async conversationSeen(convId) {
+    const c = load().convs.find((x) => x.id === convId);
+    if (!c || isPro() && me()?.private?.hide_read_receipts) return [];
+    // demo: o outro "viu" tudo até 20 s atrás
+    return c.member_ids.filter((x) => x !== ME).map((user_id) => ({ user_id, seen_at: new Date(Date.now() - 20000).toISOString() }));
+  },
+  subscribeSeen() { return () => {}; },
+  async canCall(convId) {
+    const d = load();
+    const c = d.convs.find((x) => x.id === convId);
+    if (!c) return { ok: false, reason: 'NOT_MEMBER' };
+    if (c.is_group) return { ok: true };
+    const other = c.member_ids.find((x) => x !== ME);
+    const msgs = d.messages.filter((m) => m.conversation_id === convId && !m.deleted_at);
+    if (!msgs.some((m) => m.sender_id === ME) || !msgs.some((m) => m.sender_id === other)) return { ok: false, reason: 'CALL_NEEDS_CHAT' };
+    return { ok: true };
+  },
+  async startCall(convId, kind) {
+    return { id: 'call-' + uid().slice(0, 8), conversation_id: convId, kind, caller_id: ME, status: 'ringing', targets: [], created_at: now() };
+  },
+  async updateCall() {},
+  async pendingCalls() { return []; },
+  subscribeCalls() { return () => {}; },
+  callChannel() {
+    return { ready: Promise.resolve(), send: () => {}, close: () => {} };
+  },
+  async myReferralCode() {
+    if (!isPro()) return null;
+    const d = load();
+    if (!d.ent.referral_code) mut((dd) => (dd.ent.referral_code = String(1000000 + Math.floor(Math.random() * 9000000))));
+    return load().ent.referral_code;
+  },
+  async redeemReferral(code) {
+    await wait(400);
+    const c = String(code).replace(/\D/g, '');
+    if (c.length !== 7) throw new AppError('REFERRAL_INVALID');
+    if (!status().can_redeem_referral) throw new AppError(load().ent.referral_used ? 'REFERRAL_USED' : 'REFERRAL_EXPIRED');
+    mut((d) => {
+      d.ent.referral_used = true;
+      d.ent.pro_source = 'referral';
+      d.ent.pro_until = new Date(Math.max(Date.now(), new Date(d.ent.pro_until || 0).getTime()) + 30 * 86400000).toISOString();
+    });
+    return status();
   },
   async setMuted(convId, muted) {
     mut((d) => (d.convs.find((x) => x.id === convId).muted = muted));

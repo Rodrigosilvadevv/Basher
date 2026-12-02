@@ -39,3 +39,39 @@ export const EXPLORE_CITIES = [
   { name: 'Lisboa', lat: 38.7139, lng: -9.1394 },
   { name: 'Buenos Aires', lat: -34.5895, lng: -58.3974 },
 ];
+
+const norm = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Busca de cidade para o Explorar: lista local na hora + OpenStreetMap (Nominatim) para o resto do mundo.
+// Para muito tráfego, troque por um geocoder pago (MapTiler, Mapbox, Google) — a interface é a mesma.
+export async function searchCities(term, signal) {
+  const t = norm(term);
+  const local = EXPLORE_CITIES.filter((c) => norm(c.name).includes(t)).map((c) => ({ ...c, region: '' }));
+  let remote = [];
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=pt-BR&featureType=city&q=${encodeURIComponent(term)}`;
+    const r = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+    const rows = r.ok ? await r.json() : [];
+    remote = rows.map((x) => {
+      const a = x.address || {};
+      const name = a.city || a.town || a.village || a.municipality || x.name;
+      return {
+        name,
+        region: [a.state, a.country].filter(Boolean).join(', '),
+        lat: +(+x.lat).toFixed(4),
+        lng: +(+x.lon).toFixed(4),
+      };
+    }).filter((x) => x.name);
+  } catch (e) {
+    if (e?.name === 'AbortError') throw e;
+  }
+  // remove repetidas (mesma cidade na lista local e no OpenStreetMap)
+  const remoteNames = new Set(remote.map((c) => norm(c.name)));
+  const seen = new Set();
+  return [...local.filter((c) => !remoteNames.has(norm(c.name))), ...remote].filter((c) => {
+    const k = `${norm(c.name)}|${norm(c.region || '')}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).slice(0, 10);
+}

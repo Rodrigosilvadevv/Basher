@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { UsersRound, MessageCircle, KeyRound, Link2, BellOff, Plus } from 'lucide-react';
+import { UsersRound, MessageCircle, KeyRound, Link2, BellOff, Bell, Plus, ChevronRight } from 'lucide-react';
+import { tap as haptic } from '../lib/haptics';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
@@ -24,6 +25,26 @@ export default function Chats() {
   const [join, setJoin] = useState(false);
   const [code, setCode] = useState('');
   const [shareTo, setShareTo] = useState(null);
+  const [actionConv, setActionConv] = useState(null);
+  const press = useRef(null);
+  const pressed = useRef(false);
+  const startPress = (c) => {
+    pressed.current = false;
+    press.current = setTimeout(() => { pressed.current = true; haptic('Medium'); setActionConv(c); }, 450);
+  };
+  const endPress = () => clearTimeout(press.current);
+  const toggleMute = async (c) => {
+    setActionConv(null);
+    try {
+      await api.setMuted(c.id, !c.muted);
+      const next = convs.map((x) => (x.id === c.id ? { ...x, muted: !c.muted } : x));
+      setConvs(next);
+      setCache(next);
+      toast(c.muted ? 'Notificações reativadas' : (c.is_group ? 'Grupo silenciado' : 'Conversa silenciada'), 'success');
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -74,9 +95,17 @@ export default function Chats() {
     <div className="screen">
       <header className="topbar">
         <div className="title">Conversas</div>
-        <button className="icon-btn" onClick={() => setJoin(true)} aria-label="Entrar com código"><Link2 size={21} /></button>
-        <button className="btn btn-primary btn-sm" onClick={() => nav('/chats/novo-grupo')}><UsersRound size={16} /> Grupo</button>
       </header>
+      <div className="chat-actions">
+        <button className="chat-action primary" onClick={() => nav('/chats/novo-grupo')}>
+          <span className="ico"><UsersRound size={20} /></span>
+          <span className="grow"><b>Criar grupo</b><small>Sem limite de pessoas</small></span>
+        </button>
+        <button className="chat-action" onClick={() => setJoin(true)}>
+          <span className="ico"><Link2 size={20} /></span>
+          <span className="grow"><b>Entrar em grupo</b><small>Com código</small></span>
+        </button>
+      </div>
       <div style={{ padding: '12px 16px 4px' }}>
         <Segmented value={tab} onChange={setTab} options={[
           { id: 'messages', label: 'Mensagens' },
@@ -91,7 +120,10 @@ export default function Chats() {
           ) : (
             <div className="conv-list">
               {convs.map((c, i) => (
-                <button key={c.id} className="conv rise" style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }} onClick={() => nav(`/chat/${c.id}`)}>
+                <button key={c.id} className="conv rise" style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}
+                  onClick={() => !pressed.current && nav(`/chat/${c.id}`)}
+                  onTouchStart={() => startPress(c)} onTouchEnd={endPress} onTouchMove={endPress}
+                  onContextMenu={(e) => { e.preventDefault(); setActionConv(c); }}>
                   {c.is_group ? (
                     <div className="group-avatar"><UsersRound size={22} /></div>
                   ) : (
@@ -154,6 +186,18 @@ export default function Chats() {
           )
         )}
       </div>
+
+      <Sheet open={!!actionConv} onClose={() => setActionConv(null)} title={actionConv?.title || 'Conversa'}>
+        <div className="list">
+          <button className="list-item" onClick={() => toggleMute(actionConv)}>
+            {actionConv?.muted ? <Bell /> : <BellOff />}
+            <span className="txt">{actionConv?.muted ? 'Reativar notificações' : (actionConv?.is_group ? 'Silenciar grupo' : 'Silenciar conversa')}<small>Toque e segure uma conversa para ver esta opção</small></span>
+          </button>
+          <button className="list-item" onClick={() => { const c = actionConv; setActionConv(null); nav(`/chat/${c.id}`); }}>
+            <MessageCircle /><span className="txt">Abrir</span><ChevronRight size={18} className="faint" />
+          </button>
+        </div>
+      </Sheet>
 
       <Sheet open={join} onClose={() => setJoin(false)} title="Entrar num grupo">
         <div className="col" style={{ gap: 14 }}>

@@ -6,6 +6,7 @@ import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
 import { timeAgo } from '../lib/format';
 import Avatar from '../components/Avatar';
+import { prefetchStories, preloadImage, invalidateStories } from '../lib/storyCache';
 
 const DURATION = 5000;
 
@@ -18,14 +19,17 @@ export default function Stories() {
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reply, setReply] = useState('');
+  const [loaded, setLoaded] = useState({}); // url -> true quando a foto terminou de carregar
   const raf = useRef(null);
   const prog = useRef(0);
   const mine = authorId === me?.id;
 
   useEffect(() => {
-    api.storiesOf(authorId).then((d) => {
+    prefetchStories(authorId).then((d) => {
       if (!d.stories.length) return nav(-1);
       setData(d);
+      // baixa todas as fotos deste story de uma vez (antes era uma por uma, só quando aparecia)
+      d.stories.forEach((st) => preloadImage(st.media_url).then(() => setLoaded((x) => ({ ...x, [st.media_url]: true }))));
     }).catch((e) => { toast(errorMessage(e), 'error'); nav(-1); });
   }, [authorId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -37,8 +41,9 @@ export default function Stories() {
     setProgress(0);
   }, [story?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const ready = !!(story && loaded[story.media_url]);
   useEffect(() => {
-    if (!story || paused) return;
+    if (!story || paused || !ready) return; // o tempo só corre depois que a foto aparece
     let last = performance.now();
     const step = (t) => {
       prog.current += (t - last) / DURATION;
@@ -54,7 +59,7 @@ export default function Stories() {
     };
     raf.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf.current);
-  }, [story?.id, paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [story?.id, paused, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const next = () => {
     if (!data) return;
@@ -76,6 +81,7 @@ export default function Stories() {
   };
   const remove = async () => {
     await api.deleteStory(story.id).catch(() => {});
+    invalidateStories(authorId);
     const rest = data.stories.filter((s) => s.id !== story.id);
     if (!rest.length) return nav(-1);
     setData({ ...data, stories: rest });
@@ -109,7 +115,9 @@ export default function Stories() {
         }}
         onPointerLeave={() => setPaused(false)}
       >
-        <img src={story.media_url} alt="" draggable={false} />
+        <img key={story.id} src={story.media_url} alt="" draggable={false} decoding="async" fetchpriority="high"
+          className={ready ? '' : 'loading'} onLoad={() => setLoaded((x) => ({ ...x, [story.media_url]: true }))} />
+        {!ready && <div className="center" style={{ position: 'absolute', inset: 0 }}><span className="spinner" /></div>}
         {story.caption && <p className="story-caption">{story.caption}</p>}
       </div>
       {!mine && (

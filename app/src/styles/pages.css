@@ -2000,3 +2000,193 @@ input[type='range']::-moz-range-thumb {
   font-family: var(--font-body);
   letter-spacing: 0;
 }
+
+/* ================= Ligações ================= */
+.call-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(120% 80% at 50% 0%, #2a1252 0%, #07050b 70%);
+  color: #fff;
+  padding: calc(var(--safe-top) + 20px) 20px calc(var(--safe-bottom) + 28px);
+  animation: fade 0.25s var(--ease);
+}
+.call-layer.is-video {
+  background: #000;
+}
+.call-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+.call-center h2 {
+  font-size: 28px;
+  margin-top: 8px;
+}
+.group-avatar.xl {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+}
+.call-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 2px;
+}
+.call-grid.n2 { grid-template-rows: 1fr 1fr; }
+.call-grid.n3,
+.call-grid.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.call-remote {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #111;
+}
+.call-self {
+  position: absolute;
+  right: 16px;
+  top: calc(var(--safe-top) + 56px);
+  width: 108px;
+  height: 160px;
+  object-fit: cover;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  z-index: 2;
+}
+.call-top {
+  position: absolute;
+  top: calc(var(--safe-top) + 16px);
+  left: 16px;
+  z-index: 2;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  font-size: 14px;
+}
+.call-actions {
+  position: relative;
+  z-index: 3;
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+}
+.call-btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: transform 0.2s var(--spring);
+}
+.call-btn:active { transform: scale(0.92); }
+.call-btn.on { background: #fff; color: #111; }
+.call-btn.ok { background: #22c55e; width: 72px; height: 72px; }
+.call-btn.danger { background: #ef4444; width: 72px; height: 72px; }
+
+/* ================= Visto (recibo de leitura) ================= */
+.msg-time .ticks {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-left: 4px;
+  color: var(--ink-3);
+}
+.msg-time .ticks.seen {
+  color: #60a5fa;
+}
+.seen-label {
+  align-self: flex-end;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  padding: 2px 6px 6px;
+}
+
+/* ================= Conversas: ações de grupo em destaque ================= */
+.chat-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 10px 16px 6px;
+}
+.chat-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--line-2);
+  background: rgba(255, 255, 255, 0.04);
+  text-align: left;
+}
+.chat-action.primary {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.32), rgba(217, 70, 239, 0.18));
+  border-color: rgba(167, 139, 250, 0.45);
+}
+.chat-action .ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  flex: none;
+}
+.chat-action b {
+  display: block;
+  font-size: 14.5px;
+}
+.chat-action small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* ================= Explorar: busca de cidade ================= */
+.city-search {
+  position: relative;
+  margin-bottom: 12px;
+}
+.city-search svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+}
+.city-search .input {
+  padding-left: 42px;
+}
+
+/* ================= ID de indicação Pro ================= */
+.ref-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(217, 70, 239, 0.1));
+}
+.ref-code {
+  font-family: var(--font-display);
+  font-size: 30px;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+.story-media img.loading {
+  opacity: 0;
+}
+.story-media img {
+  transition: opacity 0.2s;
+}

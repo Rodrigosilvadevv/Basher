@@ -34,9 +34,10 @@ export default function Onboarding({ onFinished }) {
   const [tribes, setTribes] = useState(p.tribes || []);
   const [terms, setTerms] = useState(!!pr.accepted_terms_at);
   const [sensitive, setSensitive] = useState(!!pr.sensitive_consent_at);
+  const [refCode, setRefCode] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const refresh = async () => setMe(await api.getMe());
+  const refresh = async () => { const m = await api.getMe(); setMe(m); useApp.getState().setStatus(m.status); };
   const goto = (n) => setOb({ step: Math.max(0, Math.min(STEPS - 1, n)) });
 
   const run = async (fn) => {
@@ -176,6 +177,12 @@ export default function Onboarding({ onFinished }) {
             <span className="box">{sensitive && <Check size={14} strokeWidth={3} />}</span>
             <span>Autorizo o tratamento de dados sensíveis (orientação sexual e, se eu informar, saúde) para o funcionamento do app, conforme a LGPD. Posso revogar quando quiser.</span>
           </button>
+          <div className="card" style={{ padding: 14 }}>
+            <b className="small">Tem um ID Pro de alguém? <span className="faint">(opcional)</span></b>
+            <p className="tiny faint" style={{ margin: '4px 0 8px' }}>Ganhe 1 mês de Pro. Dá para usar também depois, por até 2 dias.</p>
+            <input className="input num" inputMode="numeric" maxLength={7} placeholder="0000000" value={refCode}
+              onChange={(e) => setRefCode(e.target.value.replace(/\D/g, '').slice(0, 7))} />
+          </div>
           <div className="age-card card">
             <ShieldCheck size={22} color="#c4a6ff" />
             <p className="small muted">Ao continuar, o iPhone pergunta se você quer compartilhar sua <b>faixa etária</b> com o Basher. Só recebemos “18+” — nunca sua data exata nem documentos.</p>
@@ -198,6 +205,11 @@ export default function Onboarding({ onFinished }) {
         }
         await api.recordAgeSignal(sig.lower, sig.source);
         await api.completeOnboarding();
+        if (refCode.length === 7) {
+          await api.redeemReferral(refCode)
+            .then(() => toast('ID aceito: 1 mês de Pro liberado 👑', 'success'))
+            .catch((e) => toast(errorMessage(e), 'error'));
+        }
         await refresh();
         setOb({ step: 0, done: true });
         onFinished?.();

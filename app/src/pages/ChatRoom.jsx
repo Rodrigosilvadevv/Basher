@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  LockKeyhole, ShieldCheck, Ellipsis, ImagePlus, Send, MapPin, KeyRound, UserRound, BellOff, Bell, Ban, Flag,
-  Copy, LogOut, UsersRound, Trash2, X,
+  LockKeyhole, ShieldCheck, Ellipsis, ImagePlus, Send, MapPin, KeyRound, UserRound, BellOff, Ban, Flag,
+  Copy, LogOut, UsersRound, Trash2, X, Phone, Video, Check, CheckCheck,
 } from 'lucide-react';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
@@ -18,6 +18,8 @@ import AlbumViewer from '../components/AlbumViewer';
 import ReportSheet from '../components/ReportSheet';
 import { SafeDateSheet } from '../components/SafeDate';
 import { tap } from '../lib/haptics';
+import { SwitchRow } from '../components/Switch';
+import { startCall, useCall } from '../lib/calls';
 
 const dayLabel = (d) => {
   const x = new Date(d);
@@ -43,6 +45,8 @@ export default function ChatRoom() {
   const [zoomImg, setZoomImg] = useState(null);
   const [actionMsg, setActionMsg] = useState(null);
   const [sending, setSending] = useState(false);
+  const [seen, setSeen] = useState([]); // [{ user_id, seen_at }]
+  const inCall = useCall((s) => !!s.call);
   const list = useRef(null);
   const sub = useRef(null);
   const lastTyping = useRef(0);
@@ -78,8 +82,20 @@ export default function ChatRoom() {
         if (p.typing) setTimeout(() => setTyping(false), 5000);
       },
     });
-    return () => { alive = false; sub.current?.close(); };
+    // "visto" do outro lado
+    const loadSeen = () => api.conversationSeen(id).then(setSeen).catch(() => {});
+    loadSeen();
+    const offSeen = api.subscribeSeen(id, loadSeen);
+    return () => { alive = false; sub.current?.close(); offSeen(); };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // teclado abriu: mantém a última mensagem visível acima do campo
+  useEffect(() => {
+    const toBottom = () => { const el = list.current; if (el) requestAnimationFrame(() => (el.scrollTop = el.scrollHeight)); };
+    window.addEventListener('basher:keyboard', toBottom);
+    window.visualViewport?.addEventListener('resize', toBottom);
+    return () => { window.removeEventListener('basher:keyboard', toBottom); window.visualViewport?.removeEventListener('resize', toBottom); };
+  }, []);
 
   useEffect(() => {
     const el = list.current;
@@ -147,9 +163,26 @@ export default function ChatRoom() {
     nav('/chats', { replace: true });
   };
   const toggleMute = async () => {
-    await api.setMuted(id, !conv.muted);
-    setConv({ ...conv, muted: !conv.muted });
-    setSheet(null);
+    try {
+      await api.setMuted(id, !conv.muted);
+      setConv((c) => ({ ...c, muted: !c.muted }));
+      toast(conv.muted ? 'Notificações reativadas' : 'Conversa silenciada', 'success');
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+  };
+  const toggleCalls = async () => {
+    try {
+      await api.setCallsEnabled(id, !conv.calls_enabled);
+      setConv((c) => ({ ...c, calls_enabled: !c.calls_enabled }));
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+  };
+  const call = (kind) => {
+    if (inCall) return;
+    tap('Medium');
+    startCall({ conv, kind, me: myId, myName: me?.profile?.display_name || 'Alguém' });
   };
   const leave = async () => {
     await api.leaveConversation(id);
@@ -166,6 +199,11 @@ export default function ChatRoom() {
   }
 
   const otherOnline = other && Date.now() - new Date(other.last_active).getTime() < 600000;
+  // "visto": conversa direta → o outro leu; grupo → todos leram
+  const seenTimes = seen.map((x) => x.seen_at).filter(Boolean);
+  const receiptsOn = seen.length > 0 && seenTimes.length === seen.length;
+  const minSeen = receiptsOn ? Math.min(...seenTimes.map((t) => new Date(t).getTime())) : 0;
+  const lastMine = msgs ? [...msgs].reverse().find((m) => m.sender_id === myId && m.kind !== 'system' && !m.deleted_at) : null;
   const subtitle = conv.is_group ? `${conv.members.length} pessoas` : typing ? 'digitando…' : lastSeen(other?.last_active, otherOnline);
 
   return (
@@ -173,12 +211,9 @@ export default function ChatRoom() {
       <TopBar
         right={
           <>
-            {!conv.is_group && (
-              <>
-                <button className="icon-btn" onClick={() => setSheet('album')} aria-label="Enviar álbum"><LockKeyhole size={21} /></button>
-                <button className="icon-btn" onClick={() => setSheet('safe')} aria-label="Encontro seguro"><ShieldCheck size={21} /></button>
-              </>
-            )}
+            <button className="icon-btn" onClick={() => call('audio')} aria-label="Ligação de voz"><Phone size={21} /></button>
+            <button className="icon-btn" onClick={() => call('video')} aria-label="Ligação de vídeo"><Video size={22} /></button>
+            {!conv.is_group && <button className="icon-btn" onClick={() => setSheet('safe')} aria-label="Encontro seguro"><ShieldCheck size={21} /></button>}
             <button className="icon-btn" onClick={() => setSheet('menu')} aria-label="Mais opções"><Ellipsis size={22} /></button>
           </>
         }
@@ -187,7 +222,7 @@ export default function ChatRoom() {
           {conv.is_group ? <div className="group-avatar sm"><UsersRound size={18} /></div> : <Avatar src={other?.avatar_url} name={other?.display_name} size={38} online={otherOnline} />}
           <span className="grow" style={{ textAlign: 'left', minWidth: 0 }}>
             <b className="ellipsis" style={{ display: 'block' }}>{conv.is_group ? conv.title : other?.display_name}</b>
-            <small className={typing ? 'typing-text' : 'faint'}>{subtitle}</small>
+            <small className={typing ? 'typing-text' : 'faint'}>{conv.muted && <BellOff size={11} style={{ verticalAlign: -1, marginRight: 4 }} />}{subtitle}</small>
           </span>
         </button>
       </TopBar>
@@ -225,7 +260,17 @@ export default function ChatRoom() {
                         {showName && <span className="msg-name">{sender?.display_name}</span>}
                         <MessageBody m={m} mine={mine} myId={myId} other={other}
                           onOpenAlbum={(x) => setViewer(x)} onZoom={setZoomImg} onShareAlbum={() => setSheet('album')} />
-                        <span className="msg-time">{clockTime(m.created_at)}</span>
+                        <span className="msg-time">
+                          {clockTime(m.created_at)}
+                          {mine && !m.deleted_at && (
+                            receiptsOn && new Date(m.created_at).getTime() <= minSeen
+                              ? <span className="ticks seen" aria-label="Visto"><CheckCheck size={14} /></span>
+                              : <span className="ticks" aria-label="Enviada"><Check size={14} /></span>
+                          )}
+                        </span>
+                        {mine && lastMine?.id === m.id && receiptsOn && new Date(m.created_at).getTime() <= minSeen && (
+                          <span className="seen-label">{conv.is_group ? 'Visto por todos' : 'Visto'}</span>
+                        )}
                       </div>
                     </div>
                   )}
@@ -245,6 +290,7 @@ export default function ChatRoom() {
         )}
         <div className="composer-row">
           <FilePick className="icon-btn" onFiles={sendImage} ariaLabel="Enviar foto"><ImagePlus size={22} /></FilePick>
+          {!conv.is_group && <button className="icon-btn" onClick={() => setSheet('album')} aria-label="Enviar álbum privado"><LockKeyhole size={21} /></button>}
           {!conv.is_group && <button className="icon-btn" onClick={sendLocation} aria-label="Enviar localização aproximada"><MapPin size={21} /></button>}
           <textarea
             className="composer-input"
@@ -271,7 +317,9 @@ export default function ChatRoom() {
         <div className="list">
           {!conv.is_group && <button className="list-item" onClick={() => nav(`/u/${other.id}`)}><UserRound /><span className="txt">Ver perfil</span></button>}
           {conv.is_group && <button className="list-item" onClick={() => setSheet('group')}><UsersRound /><span className="txt">Info do grupo</span></button>}
-          <button className="list-item" onClick={toggleMute}>{conv.muted ? <Bell /> : <BellOff />}<span className="txt">{conv.muted ? 'Reativar notificações' : 'Silenciar'}</span></button>
+          <SwitchRow icon={<BellOff size={20} color="#c4a6ff" />} title={conv.is_group ? 'Silenciar grupo' : 'Silenciar conversa'} text="Sem notificação de mensagens daqui." on={conv.muted} onChange={toggleMute} />
+          <SwitchRow icon={<Phone size={20} color="#c4a6ff" />} title="Receber ligações" text={conv.is_group ? 'Desligado: chamadas do grupo não tocam para você.' : 'Desligado: essa pessoa não consegue te ligar por aqui.'} on={conv.calls_enabled} onChange={toggleCalls} />
+          {!conv.is_group && <button className="list-item" onClick={() => setSheet('album')}><LockKeyhole /><span className="txt">Enviar álbum privado</span></button>}
           {!conv.is_group && <button className="list-item danger" onClick={block}><Ban /><span className="txt">Bloquear</span></button>}
           {!conv.is_group && <button className="list-item danger" onClick={() => setSheet('report')}><Flag /><span className="txt">Denunciar</span></button>}
           {conv.is_group && <button className="list-item danger" onClick={leave}><LogOut /><span className="txt">Sair do grupo</span></button>}
@@ -287,6 +335,10 @@ export default function ChatRoom() {
               <button className="btn btn-glass btn-sm" onClick={() => navigator.clipboard?.writeText(conv.invite_code).then(() => toast('Código copiado', 'success')).catch(() => toast(conv.invite_code))}><Copy size={15} /> Copiar</button>
             </div>
           )}
+          <div className="list" style={{ marginTop: 16 }}>
+            <SwitchRow icon={<BellOff size={20} color="#c4a6ff" />} title="Silenciar grupo" on={conv.muted} onChange={toggleMute} />
+            <SwitchRow icon={<Phone size={20} color="#c4a6ff" />} title="Receber ligações do grupo" on={conv.calls_enabled} onChange={toggleCalls} />
+          </div>
           <div className="section-title" style={{ marginTop: 20 }}>{conv.members.length} membros <span className="faint small" style={{ fontWeight: 500 }}>· sem limite</span></div>
           <div className="list">
             {conv.members.map((m) => (

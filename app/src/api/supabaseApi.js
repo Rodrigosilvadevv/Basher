@@ -44,7 +44,7 @@ async function notifyTap(to, kind) {
     title: await myDisplayName(),
     body: TAP_PUSH_TEXT[kind] || 'mandou um toque pra você',
     url: '/chats',
-    data: { type: 'tap', kind },
+    kind: 'tap',
   });
 }
 
@@ -68,7 +68,8 @@ async function notifyOthers(convId, me, message) {
       title: from,
       body: preview,
       url: `/chat/${convId}`,
-      data: { type: 'message', conversation_id: convId },
+      conversation_id: convId,
+      kind: 'message',
     })),
   );
 }
@@ -89,7 +90,7 @@ async function server(path, body) {
 
 async function uploadTo(bucket, path, file, opts) {
   const blob = file.type?.startsWith('image/') ? await compressImage(file, opts) : file;
-  unwrap(await supabase.storage.from(bucket).upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false }));
+  unwrap(await supabase.storage.from(bucket).upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false, cacheControl: '31536000' }));
   return bucket === 'photos' || bucket === 'posts' ? supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl : null;
 }
 
@@ -192,7 +193,7 @@ export const api = {
     const id = s.user.id;
     const [profile, priv, status, photos] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', id).single().then(unwrap),
-      supabase.from('profile_private').select('birthdate,age_verified_at,incognito,hide_distance,hide_age,on_prep,last_tested,show_health,accepted_terms_at,sensitive_consent_at').eq('id', id).single().then(unwrap),
+      supabase.from('profile_private').select('birthdate,age_verified_at,incognito,hide_read_receipts,hide_distance,hide_age,on_prep,last_tested,show_health,accepted_terms_at,sensitive_consent_at').eq('id', id).single().then(unwrap),
       supabase.rpc('my_status').then(unwrap),
       supabase.from('photos').select('id,url,path,sort').eq('user_id', id).order('sort').then(unwrap),
     ]);
@@ -215,7 +216,7 @@ export const api = {
   },
   async updatePrivate(patch) {
     const id = await myId();
-    return unwrap(await supabase.from('profile_private').update(patch).eq('id', id).select('birthdate,age_verified_at,incognito,hide_distance,hide_age,on_prep,last_tested,show_health,accepted_terms_at,sensitive_consent_at').single());
+    return unwrap(await supabase.from('profile_private').update(patch).eq('id', id).select('birthdate,age_verified_at,incognito,hide_read_receipts,hide_distance,hide_age,on_prep,last_tested,show_health,accepted_terms_at,sensitive_consent_at').single());
   },
   async recordAgeSignal(lower, source) {
     return unwrap(await supabase.rpc('record_age_signal', { p_lower: lower, p_source: source }));
@@ -354,11 +355,12 @@ export const api = {
     const conv = unwrap(await supabase.from('conversations').select('*').eq('id', convId).single());
     const members = unwrap(
       await supabase.from('conversation_members')
-        .select('role,user_id,profile:profiles(id,display_name,avatar_url,last_active)')
+        .select('role,user_id,muted,calls_enabled,profile:profiles(id,display_name,avatar_url,last_active)')
         .eq('conversation_id', convId),
     );
     const other = conv.is_group ? null : members.find((m) => m.user_id !== me)?.profile;
-    return { ...conv, members, other, myRole: members.find((m) => m.user_id === me)?.role };
+    const mine = members.find((m) => m.user_id === me);
+    return { ...conv, members, other, myRole: mine?.role, muted: !!mine?.muted, calls_enabled: mine?.calls_enabled !== false };
   },
   async messages(convId, before = null) {
     let q = supabase.from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: false }).limit(50);
@@ -431,6 +433,68 @@ export const api = {
     const me = await myId();
     unwrap(await supabase.from('conversation_members').delete().eq('conversation_id', convId).eq('user_id', me));
   },
+  async setCallsEnabled(convId, calls_enabled) {
+    const me = await myId();
+    unwrap(await supabase.from('conversation_members').update({ calls_enabled }).eq('conversation_id', convId).eq('user_id', me));
+  },
+  // "visto": até quando cada pessoa leu (null = escondido)
+  async conversationSeen(convId) {
+    return unwrap(await supabase.rpc('conversation_seen', { p_conv: convId })) || [];
+  },
+  subscribeSeen(convId, onChange) {
+    const ch = supabase
+      .channel(`seen:${convId}:${newId()}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversation_members', filter: `conversation_id=eq.${convId}` }, () => onChange())
+      .subscribe();
+    return () => supabase.removeChannel(ch);
+  },
+
+  // ---------------- Ligações ----------------
+  async canCall(convId) {
+    return unwrap(await supabase.rpc('can_call', { p_conv: convId }));
+  },
+  async startCall(convId, kind) {
+    return unwrap(await supabase.rpc('start_call', { p_conv: convId, p_kind: kind }));
+  },
+  async updateCall(callId, status) {
+    unwrap(await supabase.rpc('update_call', { p_call: callId, p_status: status }));
+  },
+  async pendingCalls() {
+    const me = await myId();
+    const since = new Date(Date.now() - 45000).toISOString();
+    return unwrap(await supabase.from('calls').select('*').eq('status', 'ringing').gt('created_at', since).contains('targets', [me]));
+  },
+  subscribeCalls(onEvent) {
+    const ch = supabase
+      .channel(`calls:${newId()}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'calls' }, (p) => onEvent({ type: 'insert', row: p.new }))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'calls' }, (p) => onEvent({ type: 'update', row: p.new }))
+      .subscribe();
+    return () => supabase.removeChannel(ch);
+  },
+  callChannel(callId, onSignal) {
+    let resolve;
+    const ready = new Promise((r) => (resolve = r));
+    const ch = supabase
+      .channel(`call:${callId}`, { config: { broadcast: { self: false, ack: false } } })
+      .on('broadcast', { event: 'sig' }, (p) => onSignal(p.payload))
+      .subscribe((st) => st === 'SUBSCRIBED' && resolve());
+    setTimeout(resolve, 4000);
+    return {
+      ready,
+      send: (payload) => ch.send({ type: 'broadcast', event: 'sig', payload }).catch(() => {}),
+      close: () => supabase.removeChannel(ch),
+    };
+  },
+
+  // ---------------- Indicação Pro ----------------
+  async myReferralCode() {
+    return unwrap(await supabase.rpc('my_referral_code'));
+  },
+  async redeemReferral(code) {
+    return unwrap(await supabase.rpc('redeem_referral', { p_code: code }));
+  },
+
   async setMuted(convId, muted) {
     const me = await myId();
     unwrap(await supabase.from('conversation_members').update({ muted }).eq('conversation_id', convId).eq('user_id', me));
@@ -480,7 +544,7 @@ export const api = {
   async createStory(file, caption = '') {
     const me = await myId();
     const media_path = `${me}/story-${newId()}.jpg`;
-    const media_url = await uploadTo('posts', media_path, file, { max: 1600 });
+    const media_url = await uploadTo('posts', media_path, file, { max: 1280, quality: 0.8 }); // menor = abre mais rápido
     unwrap(await supabase.from('stories').insert({ author_id: me, media_url, media_path, caption }));
   },
   async viewStory(storyId) {

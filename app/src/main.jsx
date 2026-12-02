@@ -9,12 +9,13 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
 import './styles/pages.css';
-import { lockdown } from './lib/lockdown';
+import { lockdown, nativeKeyboard } from './lib/lockdown';
 import App from './App';
 
 lockdown();
 
 if (Capacitor.isNativePlatform()) {
+  nativeKeyboard();
   import('@capacitor/status-bar').then(({ StatusBar, Style }) => {
     StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
     StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});

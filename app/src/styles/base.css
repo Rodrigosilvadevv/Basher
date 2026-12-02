@@ -162,7 +162,7 @@ p {
 .app {
   position: relative;
   z-index: 1;
-  height: 100%;
+  height: var(--app-h, 100%);
   max-width: var(--app-max);
   margin: 0 auto;
   display: flex;
@@ -326,4 +326,13 @@ p {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* Teclado aberto: some o espaço da barra de gestos embaixo do campo */
+.kb-open .composer,
+.kb-open .story-reply {
+  padding-bottom: 8px;
+}
+.kb-open .tabbar {
+  display: none;
 }

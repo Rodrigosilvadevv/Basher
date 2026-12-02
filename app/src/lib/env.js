@@ -14,6 +14,10 @@ export const env = {
   TERMS_URL: (import.meta.env.VITE_APP_URL || 'https://basher.com.br') + '/legal/termos.html',
   PRIVACY_URL: (import.meta.env.VITE_APP_URL || 'https://basher.com.br') + '/legal/privacidade.html',
   SUPPORT_EMAIL: 'suporte@basher.com.br',
+  // Ligações: servidor TURN (recomendado em produção; sem ele parte das redes 4G/5G não conecta).
+  TURN_URLS: import.meta.env.VITE_TURN_URLS || '',
+  TURN_USERNAME: import.meta.env.VITE_TURN_USERNAME || '',
+  TURN_CREDENTIAL: import.meta.env.VITE_TURN_CREDENTIAL || '',
 };
 
 // Centro padrão (Frei Caneca/Augusta, SP) quando a localização não está disponível.

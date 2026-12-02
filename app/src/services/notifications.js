@@ -14,11 +14,18 @@ let apnsListenersBound = false;
 let currentUserId = null;
 let currentApnsToken = null;
 
+// Funciona para iPhone (APNs) e Android (FCM): o plugin devolve o token certo de cada um.
 export async function registerAPNs(userId) {
   if (!Capacitor.isNativePlatform()) return;
   currentUserId = userId;
+  const platform = Capacitor.getPlatform() === 'android' ? 'android' : 'ios';
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
+    if (platform === 'android') {
+      // canais do Android 8+: mensagens e ligações (ligação toca com prioridade alta)
+      await PushNotifications.createChannel({ id: 'messages', name: 'Mensagens', importance: 4, sound: 'default', vibration: true }).catch(() => {});
+      await PushNotifications.createChannel({ id: 'calls', name: 'Ligações', importance: 5, sound: 'default', vibration: true }).catch(() => {});
+    }
 
     if (!apnsListenersBound) {
       apnsListenersBound = true;
@@ -33,7 +40,7 @@ export async function registerAPNs(userId) {
         }
         if (!uid) return;
         const { error } = await supabase.from('push_tokens').upsert(
-          { user_id: uid, token, platform: 'ios' },
+          { user_id: uid, token, platform, updated_at: new Date().toISOString() },
           { onConflict: 'user_id,token' }
         );
         if (error) console.error('[push] erro upsert:', error.message);
@@ -46,7 +53,7 @@ export async function registerAPNs(userId) {
       // Abre a tela certa quando o usuário toca na notificação
       PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
         const url = notification?.data?.url;
-        if (url) window.location.hash = url;
+        if (url) window.dispatchEvent(new CustomEvent('basher:navigate', { detail: url }));
       });
     }
 
@@ -100,11 +107,10 @@ export async function registerWebPush(userId) {
       applicationServerKey: urlB64ToUint8(vapidKey)
     })
 
-    // Salva no banco
-    await supabase.from('push_subscriptions').upsert({
-      user_id: userId,
-      subscription: sub.toJSON()
-    }, { onConflict: 'user_id,subscription->>endpoint' })
+    // Salva no banco (troca a inscrição antiga deste navegador pela nova)
+    const json = sub.toJSON()
+    await supabase.from('push_subscriptions').delete().eq('user_id', userId).filter('subscription->>endpoint', 'eq', json.endpoint)
+    await supabase.from('push_subscriptions').insert({ user_id: userId, subscription: json })
 
     console.log('[push] subscription registrada')
   } catch (e) {
@@ -112,10 +118,11 @@ export async function registerWebPush(userId) {
   }
 }
 
-export async function sendPushToUser(userId, { title, body, url, data } = {}) {
+// conversation_id faz o servidor respeitar "silenciar" e "não receber ligações".
+export async function sendPushToUser(userId, { title, body, url, conversation_id, kind = 'message' } = {}) {
   try {
     await supabase.functions.invoke('push-notify', {
-      body: { user_id: userId, title, body, url, data }
+      body: { user_id: userId, title, body, url, conversation_id, kind }
     })
   } catch (e) {
     console.warn('[push] erro ao enviar', e)

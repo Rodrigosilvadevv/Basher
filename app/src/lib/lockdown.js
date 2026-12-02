@@ -31,8 +31,38 @@ export function lockdown() {
     if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) e.preventDefault();
   });
 
-  // garante que a página nunca fica deslocada (ex.: depois do teclado do iOS)
-  const reset = () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); };
-  window.addEventListener('scroll', reset, { passive: true });
-  window.visualViewport?.addEventListener('resize', reset);
+  // Teclado: o app encolhe para a área visível acima do teclado.
+  // Antes a página era "puxada" de volta para o topo enquanto o teclado abria,
+  // e o campo de mensagem ficava escondido atrás dele.
+  const root = document.documentElement;
+  const vv = window.visualViewport;
+  const fit = () => {
+    const h = vv ? vv.height : window.innerHeight;
+    root.style.setProperty('--app-h', `${Math.round(h)}px`);
+    const kb = window.innerHeight - h > 120 || root.dataset.kbNative === '1';
+    root.classList.toggle('kb-open', kb);
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+    if (kb) window.dispatchEvent(new Event('basher:keyboard'));
+  };
+  fit();
+  vv?.addEventListener('resize', fit);
+  vv?.addEventListener('scroll', fit);
+  window.addEventListener('resize', fit);
+  window.addEventListener('scroll', () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); }, { passive: true });
+  window.addEventListener('focusin', () => setTimeout(fit, 60));
+  window.addEventListener('focusout', () => setTimeout(fit, 60));
+}
+
+// No app nativo (iOS/Android) o plugin Keyboard redimensiona a tela de verdade.
+export async function nativeKeyboard() {
+  try {
+    const { Keyboard } = await import('@capacitor/keyboard');
+    const root = document.documentElement;
+    const on = () => { root.dataset.kbNative = '1'; root.classList.add('kb-open'); window.dispatchEvent(new Event('basher:keyboard')); };
+    const off = () => { root.dataset.kbNative = '0'; root.classList.remove('kb-open'); };
+    Keyboard.addListener('keyboardWillShow', on);
+    Keyboard.addListener('keyboardDidShow', on);
+    Keyboard.addListener('keyboardWillHide', off);
+    Keyboard.setAccessoryBarVisible?.({ isVisible: false }).catch(() => {});
+  } catch { /* web */ }
 }
