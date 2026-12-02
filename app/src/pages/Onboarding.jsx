@@ -11,6 +11,8 @@ import Chips from '../components/Chips';
 import FilePick from '../components/FilePick';
 import { getPosition, fallbackCoords } from '../services/location';
 import { requestAgeSignal } from '../services/age';
+import { Capacitor } from '@capacitor/core';
+const ANDROID = Capacitor.getPlatform() === 'android';
 
 const STEPS = 6;
 
@@ -185,7 +187,9 @@ export default function Onboarding({ onFinished }) {
           </div>
           <div className="age-card card">
             <ShieldCheck size={22} color="#c4a6ff" />
-            <p className="small muted">Ao continuar, o iPhone pergunta se você quer compartilhar sua <b>faixa etária</b> com o Basher. Só recebemos “18+” — nunca sua data exata nem documentos.</p>
+            <p className="small muted">{ANDROID
+              ? <>O Basher é classificado <b>18+</b> no Google Play. Ao continuar, você confirma que tem mais de 18 anos.</>
+              : <>Ao continuar, o iPhone pergunta se você quer compartilhar sua <b>faixa etária</b> com o Basher. Só recebemos “18+” — nunca sua data exata nem documentos.</>}</p>
           </div>
         </div>
       ),
@@ -195,7 +199,7 @@ export default function Onboarding({ onFinished }) {
         await api.updatePrivate({ accepted_terms_at: now, sensitive_consent_at: now });
         const sig = await requestAgeSignal();
         if (!sig.ok) {
-          if (sig.reason === 'native_only') throw new Error('A verificação de idade é feita no app do Basher para iPhone.');
+          if (sig.reason === 'native_only') throw new Error('A verificação de idade é feita no app do Basher (iPhone ou Android).');
           if (sig.reason === 'DECLINED_SHARING') throw new Error('Para entrar, permita compartilhar sua faixa etária (só “18+”) quando o iPhone perguntar.');
           if (sig.lower != null && sig.lower < 18) {
             await api.recordAgeSignal(sig.lower, sig.source).catch(() => {});

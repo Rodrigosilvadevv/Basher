@@ -1,4 +1,5 @@
-// Produtos da App Store (crie com estes IDs no App Store Connect).
+// Produtos da App Store e do Google Play (crie com estes MESMOS IDs nas duas lojas).
+// No Google Play, cada assinatura precisa de um plano básico com o ID de androidPlan.
 // O preço exibido vem da Apple; os valores abaixo são só o fallback visual.
 export const PRODUCTS = {
   pro_monthly: {
@@ -7,6 +8,7 @@ export const PRODUCTS = {
     type: 'subs',
     title: 'Pro mensal',
     period: 'mês',
+    androidPlan: 'mensal', // ID do plano básico no Google Play Console
     fallbackPrice: 'R$ 29,90',
   },
   pro_yearly: {
@@ -15,6 +17,7 @@ export const PRODUCTS = {
     type: 'subs',
     title: 'Pro anual',
     period: 'ano',
+    androidPlan: 'anual',
     fallbackPrice: 'R$ 199,90',
     note: 'economize 44%',
   },

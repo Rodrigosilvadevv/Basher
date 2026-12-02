@@ -5,6 +5,7 @@ import { cfg } from './config.js';
 import { admin, userFromRequest } from './supabase.js';
 import { decodeTransaction, decodeNotification } from './apple.js';
 import { applyTransaction } from './grants.js';
+import { verifyGooglePurchase, decodeGoogleNotification } from './google.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -52,6 +53,45 @@ app.post('/iap/apple/verify', rateLimit(30, 60000), auth, async (req, res) => {
   } catch (e) {
     console.error('[iap/verify]', e?.message || e);
     res.status(400).json({ error: String(e?.message || 'VERIFY_FAILED') });
+  }
+});
+
+// 1b) Google Play: o app manda o purchaseToken. Validamos na API do Google e liberamos.
+app.post('/iap/google/verify', rateLimit(30, 60000), auth, async (req, res) => {
+  try {
+    const tx = await verifyGooglePurchase(req.body || {});
+    if (tx.appAccountToken && tx.appAccountToken.toLowerCase() !== req.user.id) throw new Error('ACCOUNT_MISMATCH');
+    const reason = tx.revocationDate ? 'revoke' : tx.expiresDate && tx.expiresDate < Date.now() ? 'expire' : 'purchase';
+    const result = await applyTransaction({ ...tx, appAccountToken: tx.appAccountToken || req.user.id }, { userId: req.user.id, environment: tx.environment, reason });
+    res.json({ ok: true, ...result });
+  } catch (e) {
+    console.error('[iap/google/verify]', e?.message || e);
+    res.status(400).json({ error: String(e?.message || 'VERIFY_FAILED') });
+  }
+});
+
+// 2b) Google Play Real-time Developer Notifications (Pub/Sub → push para esta URL)
+//     URL: https://api.basher.com.br/iap/google/notifications?secret=GOOGLE_RTDN_SECRET
+app.post('/iap/google/notifications', rateLimit(300, 60000), async (req, res) => {
+  if (process.env.GOOGLE_RTDN_SECRET && req.query.secret !== process.env.GOOGLE_RTDN_SECRET) return res.status(403).json({ error: 'FORBIDDEN' });
+  try {
+    const n = decodeGoogleNotification(req.body);
+    const sub = n.subscriptionNotification;
+    const vp = n.voidedPurchaseNotification;
+    if (sub) {
+      const tx = await verifyGooglePurchase({ productId: sub.subscriptionId, purchaseToken: sub.purchaseToken, type: 'subs' });
+      const t = sub.notificationType; // 12 = revogada, 13 = expirada, 3 = cancelada (vale até o fim)
+      const reason = t === 12 ? 'revoke' : t === 13 ? 'expire' : 'renew';
+      await applyTransaction(tx, { environment: tx.environment, reason }).catch((e) => console.warn('[rtdn]', e.message));
+    } else if (vp) {
+      console.log('[rtdn] compra anulada', vp.orderId);
+      const { data } = await admin.from('purchases').select('*').eq('transaction_id', vp.orderId).maybeSingle();
+      if (data) await applyTransaction({ ...data.raw, store: 'google', productId: data.product_id, transactionId: data.transaction_id, appAccountToken: data.user_id, revocationDate: Date.now() }, { reason: 'revoke' });
+    }
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('[iap/google/notifications]', e?.message || e);
+    res.json({ ok: true }); // não deixa o Pub/Sub reenviar sem parar
   }
 });
 

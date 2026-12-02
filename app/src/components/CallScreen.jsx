@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Phone, PhoneOff, Mic, MicOff, Video, VideoOff, SwitchCamera, UsersRound } from 'lucide-react';
 import { useApp } from '../store/useApp';
-import { useCall, acceptCall, declineCall, endCall, toggleMute, toggleCamera, flipCamera } from '../lib/calls';
+import { useCall, acceptCall, declineCall, ignoreCall, endCall, toggleMute, toggleCamera, flipCamera } from '../lib/calls';
 import Avatar from './Avatar';
 
 function MediaEl({ stream, muted, mirror, className, video }) {
@@ -59,6 +59,9 @@ export default function CallScreen() {
         <MediaEl stream={local} video muted mirror className="call-self" />
       )}
 
+      {call.status === 'ringing' && (
+        <button className="btn btn-ghost" style={{ alignSelf: 'center', marginBottom: 18, color: '#fff' }} onClick={ignoreCall}>Ignorar</button>
+      )}
       <div className="call-actions">
         {call.status === 'ringing' ? (
           <>

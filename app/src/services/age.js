@@ -11,6 +11,12 @@ const storeFallback = import.meta.env.VITE_AGE_STORE_FALLBACK !== 'false';
 export async function requestAgeSignal() {
   if (env.DEMO) return { ok: true, lower: 18, source: 'demo' };
   if (!Capacitor.isNativePlatform()) return { ok: false, reason: 'native_only' };
+  // Android: o app é classificado 18+ no Google Play (classificação IARC); a loja bloqueia
+  // o download para contas de menores. Quando a API Play Age Signals estiver disponível,
+  // ligue aqui. Com VITE_AGE_STORE_FALLBACK=false, Android exige outro provedor.
+  if (Capacitor.getPlatform() === 'android') {
+    return storeFallback ? { ok: true, lower: 18, source: 'google_play_18plus_rating' } : { ok: false, reason: 'NOT_AVAILABLE' };
+  }
   try {
     const { AgeRange } = await import('@capgo/capacitor-age-range');
     const r = await AgeRange.requestAgeRange({ ageGates: [18] });

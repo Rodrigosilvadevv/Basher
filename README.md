@@ -178,20 +178,43 @@ Secrets da Edge Function `push-notify` (Supabase → Edge Functions → Secrets)
 
 iPhone: `App.entitlements` já está com `aps-environment = production`; no Xcode ative **Push Notifications** e **Background Modes › Remote notifications**.
 
-### Android
+### Android (Google Play)
 
+A pasta `app/android` já está criada e configurada (permissões, teclado, deep link, push, assinatura).
+O app detecta sozinho se está no Android: compras vão pelo **Google Play Billing**, push pelo **Firebase**,
+login Google/Apple pelo navegador, idade pela classificação 18+ do Google Play.
+
+**1. Chave de assinatura (uma vez só, guarde muito bem — sem ela não dá para atualizar o app):**
 ```bash
-cd app
-npm install
-npm run build
-npx cap add android            # primeira vez
-node scripts/android-setup.mjs # permissões, teclado, deep link, canal de notificação
-# copie o google-services.json do Firebase para android/app/
-npx cap sync android
-npx cap open android           # gere o .aab assinado para a Play Store
+keytool -genkeypair -v -keystore basher-release.jks -alias basher -keyalg RSA -keysize 2048 -validity 10000
 ```
+Para gerar no PC: crie `app/android/keystore.properties` com `storeFile=C:/caminho/basher-release.jks`, `storePassword=...`, `keyAlias=basher`, `keyPassword=...`.
 
-No Firebase crie o app Android `br.com.basher.app`. Compras no Android ainda não estão ligadas (o plano Pro hoje é só pela Apple).
+**2. Firebase:** crie o app Android `br.com.basher.app`, baixe o `google-services.json` para `app/android/app/`.
+Gere a chave da conta de serviço e coloque no secret `FCM_SERVICE_ACCOUNT` da Edge Function `push-notify`.
+
+**3. Google Play Console → Monetizar:** crie os produtos com os MESMOS IDs da Apple:
+| ID | Tipo | Plano básico |
+| --- | --- | --- |
+| `br.com.basher.app.pro.monthly` | Assinatura | `mensal` (1 mês) |
+| `br.com.basher.app.pro.yearly` | Assinatura | `anual` (1 ano) |
+| `br.com.basher.app.albums10` | Produto no app | — |
+| `br.com.basher.app.group` | Produto no app | — |
+
+**4. Servidor (Render, basher-api):** variáveis `GOOGLE_PLAY_SERVICE_ACCOUNT` (JSON de uma conta de serviço do Google Cloud
+convidada no Play Console → Usuários e permissões, com "Ver dados financeiros" e "Gerenciar pedidos e assinaturas"),
+`GOOGLE_PLAY_PACKAGE=br.com.basher.app` e `GOOGLE_RTDN_SECRET` (uma senha qualquer).
+Em Play Console → Monetização → Notificações em tempo real, crie um tópico Pub/Sub com assinatura *push* para
+`https://api.basher.com.br/iap/google/notifications?secret=SUA_SENHA`.
+
+**5. Build automático (GitHub Actions `android.yml`)** — secrets do repositório:
+`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL`, `GOOGLE_SERVICES_JSON` (conteúdo do arquivo),
+`ANDROID_KEYSTORE_BASE64` (`base64 -w0 basher-release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`,
+e `GOOGLE_PLAY_SERVICE_ACCOUNT` para enviar sozinho à trilha de teste interno.
+Cada push na `main` gera o `.aab` (fica em Actions → Artifacts). **O primeiro envio ao Google Play precisa ser manual**
+(Play Console → Teste interno → Criar versão → subir o .aab); depois o workflow envia sozinho.
+
+Build local (precisa do Android Studio): `cd app && npm run build && npx cap sync android && npx cap open android`.
 
 ## 8. Próximos passos sugeridos
 

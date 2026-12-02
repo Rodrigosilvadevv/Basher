@@ -578,6 +578,9 @@ export const api = {
   async verifyAppleTransaction(payload) {
     return server('/iap/apple/verify', payload);
   },
+  async verifyGooglePurchase(payload) {
+    return server('/iap/google/verify', payload);
+  },
 };
 
 async function hydrateImages(rows) {

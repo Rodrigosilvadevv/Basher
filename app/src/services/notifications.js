@@ -71,7 +71,10 @@ export async function registerAPNs(userId) {
 // pra essa conta não continuar recebendo push num aparelho que não é mais
 // dela (e pra não ficar com token "ocupado" quando outra conta entrar).
 export async function unregisterAPNs(userId) {
-  if (!userId || !currentApnsToken) return;
+  if (!userId) return;
+  // ao sair da conta, este iPhone para de receber ligações (CallKit) dessa conta
+  try { await supabase.from('push_tokens').delete().eq('user_id', userId).eq('platform', 'ios_voip'); } catch { /* */ }
+  if (!currentApnsToken) return;
   try {
     await supabase.from('push_tokens')
       .delete()
@@ -119,11 +122,13 @@ export async function registerWebPush(userId) {
 }
 
 // conversation_id faz o servidor respeitar "silenciar" e "não receber ligações".
-export async function sendPushToUser(userId, { title, body, url, conversation_id, kind = 'message' } = {}) {
+export async function sendPushToUser(userId, { title, body, url, conversation_id, kind = 'message', call_id, call_kind } = {}) {
   try {
-    await supabase.functions.invoke('push-notify', {
-      body: { user_id: userId, title, body, url, conversation_id, kind }
+    const { data, error } = await supabase.functions.invoke('push-notify', {
+      body: { user_id: userId, title, body, url, conversation_id, kind, call_id, call_kind }
     })
+    if (error) console.warn('[push] recusado', error.message || error)
+    else if (data && !data.sent) console.info('[push] nenhum aparelho recebeu', data)
   } catch (e) {
     console.warn('[push] erro ao enviar', e)
   }

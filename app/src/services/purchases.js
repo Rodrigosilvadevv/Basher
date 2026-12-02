@@ -1,4 +1,4 @@
-// Compras pela App Store (StoreKit 2) com validação no servidor do Render.
+// Compras pela App Store (StoreKit 2) e Google Play Billing, com validação no servidor do Render.
 // Fluxo: compra no iPhone → JWS assinado pela Apple → servidor verifica → libera no Supabase → finaliza.
 import { Capacitor } from '@capacitor/core';
 import { api } from '../api';
@@ -7,6 +7,8 @@ import { AppError } from '../lib/errors';
 import { PRODUCTS } from '../config/plans';
 
 const native = () => Capacitor.isNativePlatform();
+export const isAndroid = () => Capacitor.getPlatform() === 'android';
+export const storeName = () => (isAndroid() ? 'Google Play' : 'Apple');
 let plugin = null;
 let configured = false;
 
@@ -42,6 +44,16 @@ export async function loadPrices() {
 }
 
 async function verifyAndFinish(tx) {
+  if (isAndroid()) {
+    const product = Object.values(PRODUCTS).find((p) => p.id === tx.productIdentifier);
+    // o servidor valida no Google, confirma (acknowledge) e consome os avulsos
+    await api.verifyGooglePurchase({
+      productId: tx.productIdentifier,
+      purchaseToken: tx.purchaseToken,
+      type: product?.type || (tx.productType === 'subs' ? 'subs' : 'inapp'),
+    });
+    return api.myStatus();
+  }
   await api.verifyAppleTransaction({
     jws: tx.jwsRepresentation,
     transactionId: tx.transactionId,
@@ -62,6 +74,7 @@ export async function buy(productKey, userId) {
     tx = await NativePurchases.purchaseProduct({
       productIdentifier: product.id,
       productType: product.type === 'subs' ? PURCHASE_TYPE.SUBS : PURCHASE_TYPE.INAPP,
+      ...(isAndroid() && product.androidPlan ? { planIdentifier: product.androidPlan } : {}),
       quantity: 1,
       appAccountToken: userId, // UUID do Supabase → a Apple devolve nas notificações
       isConsumable: !!product.consumable,
@@ -81,7 +94,7 @@ export async function restore(userId) {
   await NativePurchases.restorePurchases();
   const { purchases } = await NativePurchases.getPurchases({ appAccountToken: userId });
   for (const tx of purchases || []) {
-    if (tx.jwsRepresentation) await verifyAndFinish(tx).catch(() => null);
+    if (tx.jwsRepresentation || tx.purchaseToken) await verifyAndFinish(tx).catch(() => null);
   }
   return api.myStatus();
 }
@@ -100,4 +113,6 @@ export async function listenTransactions(onStatus) {
   return () => h.remove();
 }
 
-export const manageSubscriptionsUrl = 'https://apps.apple.com/account/subscriptions';
+export const manageSubscriptionsUrl = Capacitor.getPlatform() === 'android'
+  ? 'https://play.google.com/store/account/subscriptions?package=br.com.basher.app'
+  : 'https://apps.apple.com/account/subscriptions';

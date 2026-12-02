@@ -283,3 +283,12 @@ create policy "push_subs: dono" on public.push_subscriptions for all to authenti
 do $$ begin
   begin alter publication supabase_realtime add table public.calls; exception when duplicate_object then null; end;
 end $$;
+
+-- Permissões das tabelas novas (sem isto o app recebe 403 ao ler ligações e salvar tokens de push)
+grant select on public.calls, public.referral_codes, public.referral_redemptions to authenticated;
+grant select, insert, update, delete on public.push_tokens, public.push_subscriptions to authenticated;
+grant all on public.calls, public.referral_codes, public.referral_redemptions, public.push_tokens, public.push_subscriptions to service_role;
+
+-- Ligações no iPhone pelo CallKit: token VoIP (PushKit) separado do token de notificação
+alter table public.push_tokens drop constraint if exists push_tokens_platform_check;
+alter table public.push_tokens add constraint push_tokens_platform_check check (platform in ('ios','android','ios_voip'));

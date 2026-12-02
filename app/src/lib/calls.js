@@ -11,6 +11,45 @@ import { sendPushToUser } from '../services/notifications';
 
 const RING_MS = 45000;
 
+// iPhone: avisa o CallKit (tela de chamada nativa) que a chamada acabou ou foi atendida no app
+export function nativeCallEnd(callId) {
+  try { window.webkit?.messageHandlers?.basherCall?.postMessage({ action: 'end', callId: callId || null }); } catch { /* web */ }
+}
+
+// Tom de chamada ("tuuu... tuuu") para quem está ligando — padrão brasileiro 425 Hz, 1 s tocando / 4 s pausa
+let ringback = null;
+function startRingback() {
+  stopRingback();
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    ctx.resume?.().catch?.(() => {});
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(ctx.destination);
+    const osc = ctx.createOscillator();
+    osc.frequency.value = 425;
+    osc.connect(gain);
+    osc.start();
+    const beep = () => {
+      const t = ctx.currentTime;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.12, t + 0.03);
+      gain.gain.setValueAtTime(0.12, t + 1);
+      gain.gain.linearRampToValueAtTime(0, t + 1.03);
+    };
+    beep();
+    const timer = setInterval(beep, 5000);
+    ringback = { ctx, timer };
+  } catch { /* sem áudio */ }
+}
+function stopRingback() {
+  if (!ringback) return;
+  clearInterval(ringback.timer);
+  ringback.ctx.close().catch(() => {});
+  ringback = null;
+}
+
 function iceServers() {
   const list = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
   if (env.TURN_URLS) {
@@ -116,6 +155,7 @@ class CallEngine {
 
   markActive() {
     const { call } = useCall.getState();
+    stopRingback();
     if (call && call.status !== 'active') {
       useCall.getState().set({ call: { ...call, status: 'active', startedAt: Date.now() } });
       clearTimeout(this.ringTimer);
@@ -179,10 +219,11 @@ export async function startCall({ conv, kind, me, myName }) {
     engine = new CallEngine(call, me);
     await engine.media();
     await engine.join();
+    startRingback();
     (row.targets || []).forEach((uid) => sendPushToUser(uid, {
       title: conv.is_group ? `${conv.title}` : myName,
       body: conv.is_group ? `📞 ${myName} começou uma ligação ${kind === 'video' ? 'de vídeo' : 'de voz'}` : `📞 Ligação ${kind === 'video' ? 'de vídeo' : 'de voz'}`,
-      url: `/chat/${conv.id}`, conversation_id: conv.id, kind: 'call',
+      url: `/chat/${conv.id}`, conversation_id: conv.id, kind: 'call', call_id: row.id, call_kind: kind,
     }));
     engine.statusPoll = setInterval(async () => {
       const r = await api.callStatus?.(call.id).catch(() => null);
@@ -198,9 +239,10 @@ export async function startCall({ conv, kind, me, myName }) {
 }
 
 // chamada recebida (vinda do tempo real ou ao abrir pela notificação)
+const dismissed = new Set(); // chamadas ignoradas/recusadas/atendidas: não tocam de novo
 export function ringIncoming(row, conv) {
   const cur = useCall.getState().call;
-  if (cur) return; // já ocupado
+  if (cur || dismissed.has(row.id)) return; // já ocupado ou já tratada
   if (Date.now() - new Date(row.created_at).getTime() > RING_MS) return;
   useCall.getState().set({
     call: {
@@ -221,9 +263,11 @@ function vibrate(on) {
   if (on && navigator.vibrate) vibTimer = setInterval(() => navigator.vibrate?.([400, 200, 400]), 2000);
 }
 
-export async function acceptCall(me) {
+export async function acceptCall(me, { fromCallKit = false } = {}) {
   const { call } = useCall.getState();
   if (!call) return;
+  dismissed.add(call.id);
+  if (!fromCallKit) nativeCallEnd(call.id); // atendeu no app: some a tela do CallKit
   vibrate(false);
   clearTimeout(ringTimeout);
   useCall.getState().set({ call: { ...call, status: 'connecting' } });
@@ -238,8 +282,19 @@ export async function acceptCall(me) {
   }
 }
 
+// Ignorar: tira a tela da frente sem recusar (quem ligou continua chamando até desistir)
+export function ignoreCall() {
+  dismissed.add(useCall.getState().call?.id);
+  nativeCallEnd(useCall.getState().call?.id);
+  vibrate(false);
+  clearTimeout(ringTimeout);
+  useCall.getState().set({ call: null, local: null, remotes: {} });
+}
+
 export function declineCall() {
   const { call } = useCall.getState();
+  dismissed.add(call?.id);
+  nativeCallEnd(call?.id);
   vibrate(false);
   clearTimeout(ringTimeout);
   // em grupo recusar só para de tocar para mim
@@ -249,6 +304,8 @@ export function declineCall() {
 
 export function endCall(status = 'ended', localOnly = false) {
   const { call } = useCall.getState();
+  if (call?.id) { dismissed.add(call.id); nativeCallEnd(call.id); }
+  stopRingback();
   vibrate(false);
   clearTimeout(ringTimeout);
   engine?.close();

@@ -21,7 +21,7 @@ async function resolveUser(tx, hint) {
  * @param opts     { userId?, environment?, reason?: 'purchase'|'renew'|'expire'|'revoke' }
  */
 export async function applyTransaction(tx, { userId: hint, environment, reason = 'purchase' } = {}) {
-  if (tx.bundleId !== cfg.APPLE_BUNDLE_ID) throw new Error('BUNDLE_MISMATCH');
+  if (tx.store !== 'google' && tx.bundleId !== cfg.APPLE_BUNDLE_ID) throw new Error('BUNDLE_MISMATCH');
   const kind = PRODUCT_KIND[tx.productId];
   if (!kind) throw new Error(`UNKNOWN_PRODUCT ${tx.productId}`);
   const userId = await resolveUser(tx, hint);
@@ -40,7 +40,7 @@ export async function applyTransaction(tx, { userId: hint, environment, reason =
     purchased_at: iso(tx.purchaseDate),
     expires_at: iso(tx.expiresDate),
     revoked_at: revoked ? iso(tx.revocationDate) || new Date().toISOString() : null,
-    raw: tx,
+    raw: tx.raw || tx,
   };
 
   // idempotência: a mesma transação nunca libera crédito duas vezes

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Basher</string>
+    <string name="title_activity_main">Basher</string>
+    <string name="package_name">br.com.basher.app</string>
+    <string name="custom_url_scheme">br.com.basher.app</string>
+</resources>

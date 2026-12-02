@@ -9,7 +9,7 @@ import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
 import { env } from '../lib/env';
 import { getPosition } from '../services/location';
-import { manageSubscriptionsUrl, restore } from '../services/purchases';
+import { manageSubscriptionsUrl, restore, storeName } from '../services/purchases';
 import TopBar from '../components/TopBar';
 import Sheet from '../components/Sheet';
 import Avatar from '../components/Avatar';
@@ -115,7 +115,7 @@ export default function Settings() {
               <span className="txt"><b>{pro ? 'Basher Pro ativo' : 'Basher grátis'}</b><small>{pro && status?.pro_until ? `${status?.pro_source === 'referral' ? 'Válido até' : 'Renova em'} ${new Date(status.pro_until).toLocaleDateString('pt-BR')}` : 'Conheça o Pro'}</small></span>
               <ChevronRight size={18} className="faint" />
             </button>
-            {pro && !env.DEMO && status?.pro_source !== 'referral' && <a className="list-item" href={manageSubscriptionsUrl} target="_blank" rel="noreferrer"><Smartphone /><span className="txt">Gerenciar assinatura na Apple</span></a>}
+            {pro && !env.DEMO && status?.pro_source !== 'referral' && <a className="list-item" href={manageSubscriptionsUrl} target="_blank" rel="noreferrer"><Smartphone /><span className="txt">Gerenciar assinatura {storeName() === 'Apple' ? 'na Apple' : 'no Google Play'}</span></a>}
             <button className="list-item" onClick={doRestore}><RefreshCw /><span className="txt">Restaurar compras</span></button>
           </div>
           <div style={{ marginTop: 12 }}><MyReferral /></div>

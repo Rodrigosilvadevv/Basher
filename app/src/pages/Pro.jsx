@@ -7,7 +7,7 @@ import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
 import { env } from '../lib/env';
 import { PRODUCTS, PRO_FEATURES } from '../config/plans';
-import { buy, restore, loadPrices, manageSubscriptionsUrl } from '../services/purchases';
+import { buy, restore, loadPrices, manageSubscriptionsUrl, storeName, isAndroid } from '../services/purchases';
 import TopBar from '../components/TopBar';
 import { MyReferral, RedeemReferral } from '../components/Referral';
 import { tap } from '../lib/haptics';
@@ -97,11 +97,11 @@ export default function Pro() {
                 ))}
               </div>
               <button className="btn btn-primary btn-block pro-cta" disabled={!!busy} onClick={() => purchase(plan)}>
-                {busy === plan ? <span className="spinner" /> : <Icons.Crown size={18} />} Assinar com a Apple
+                {busy === plan ? <span className="spinner" /> : <Icons.Crown size={18} />} Assinar com {isAndroid() ? 'o Google Play' : 'a Apple'}
               </button>
               <p className="faint tiny legal">
-                Assinatura com renovação automática de {prices[plan]} por {PRODUCTS[plan].period}, cobrada na sua conta Apple. Renova
-                automaticamente, a menos que seja cancelada até 24 h antes do fim do período, em Ajustes › Assinaturas. Veja os{' '}
+                Assinatura com renovação automática de {prices[plan]} por {PRODUCTS[plan].period}, cobrada na sua conta {storeName()}. Renova
+                automaticamente, a menos que seja cancelada até 24 h antes do fim do período, {isAndroid() ? 'no Google Play › Pagamentos e assinaturas' : 'em Ajustes › Assinaturas'}. Veja os{' '}
                 <a href={env.TERMS_URL} target="_blank" rel="noreferrer">Termos</a> e a <a href={env.PRIVACY_URL} target="_blank" rel="noreferrer">Privacidade</a>.
               </p>
             </>

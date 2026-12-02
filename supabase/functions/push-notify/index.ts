@@ -53,13 +53,14 @@ async function apnsJwt(): Promise<string> {
   return apnsCache.token;
 }
 
-async function apnsPost(host: string, token: string, payload: unknown, kind: string) {
+async function apnsPost(host: string, token: string, payload: unknown, kind: string, voip = false) {
+  const bundle = Deno.env.get("APNS_BUNDLE_ID") || "br.com.basher.app";
   return fetch(`https://${host}/3/device/${token}`, {
     method: "POST",
     headers: {
       authorization: `bearer ${await apnsJwt()}`,
-      "apns-topic": Deno.env.get("APNS_BUNDLE_ID") || "br.com.basher.app",
-      "apns-push-type": "alert",
+      "apns-topic": voip ? `${bundle}.voip` : bundle,
+      "apns-push-type": voip ? "voip" : "alert",
       "apns-priority": "10",
       "apns-expiration": kind === "call" ? String(Math.floor(Date.now() / 1000) + 45) : "0",
       ...(kind === "call" ? { "apns-collapse-id": "call" } : {}),
@@ -69,9 +70,12 @@ async function apnsPost(host: string, token: string, payload: unknown, kind: str
   });
 }
 
-async function sendApns(token: string, m: Msg): Promise<"ok" | "gone" | "fail"> {
+async function sendApns(token: string, m: Msg, voip = false): Promise<"ok" | "gone" | "fail"> {
   try {
-    const payload = {
+    // VoIP (CallKit): o app mostra a tela de chamada nativa com estes dados
+    const payload = voip ? {
+      call_id: m.call_id, caller: m.title, kind: m.call_kind || "audio", conversation_id: m.conversation_id,
+    } : {
       aps: {
         alert: { title: m.title, body: m.body },
         sound: "default",
@@ -82,11 +86,11 @@ async function sendApns(token: string, m: Msg): Promise<"ok" | "gone" | "fail"> 
       kind: m.kind,
     };
     const prod = (Deno.env.get("APNS_ENV") || "production") !== "sandbox";
-    let r = await apnsPost(prod ? "api.push.apple.com" : "api.sandbox.push.apple.com", token, payload, m.kind);
+    let r = await apnsPost(prod ? "api.push.apple.com" : "api.sandbox.push.apple.com", token, payload, m.kind, voip);
     let txt = r.ok ? "" : await r.text();
     // token de build de desenvolvimento (Xcode) → tenta o outro ambiente
     if (!r.ok && txt.includes("BadDeviceToken")) {
-      r = await apnsPost(prod ? "api.sandbox.push.apple.com" : "api.push.apple.com", token, payload, m.kind);
+      r = await apnsPost(prod ? "api.sandbox.push.apple.com" : "api.push.apple.com", token, payload, m.kind, voip);
       txt = r.ok ? "" : await r.text();
     }
     if (r.ok) return "ok";
@@ -222,7 +226,7 @@ async function sendWebPush(sub: { endpoint: string; keys: { p256dh: string; auth
 }
 
 // ── Handler ───────────────────────────────────────────────────────────────────
-type Msg = { title: string; body: string; url: string; kind: string; conversation_id?: string };
+type Msg = { title: string; body: string; url: string; kind: string; conversation_id?: string; call_id?: string; call_kind?: string };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -235,25 +239,38 @@ Deno.serve(async (req) => {
   const caller = auth?.user?.id;
   if (!caller) return json({ error: "AUTH_REQUIRED" }, 401);
 
-  const { user_id, title = "Basher", body = "Nova mensagem", url = "/", conversation_id, kind = "message" } =
+  const { user_id, title = "Basher", body = "Nova mensagem", url = "/", conversation_id, kind = "message", call_id, call_kind } =
     await req.json().catch(() => ({}));
   if (!user_id) return json({ error: "user_id required" }, 400);
   if (user_id === caller) return json({ sent: 0 });
 
   if (conversation_id) {
-    const { data: rows } = await sb.from("conversation_members")
+    const { data: rows, error: qErr } = await sb.from("conversation_members")
       .select("user_id,muted,calls_enabled").eq("conversation_id", conversation_id).in("user_id", [caller, user_id]);
+    if (qErr) {
+      console.error("[push] membros:", qErr.message);
+      return json({ error: "DB_ERROR", detail: qErr.message }, 500);
+    }
     const target = rows?.find((r) => r.user_id === user_id);
-    if (!target || !rows?.some((r) => r.user_id === caller)) return json({ error: "NOT_MEMBER" }, 403);
+    if (!target || !rows?.some((r) => r.user_id === caller)) {
+      console.warn("[push] NOT_MEMBER", { conversation_id, caller, user_id, found: rows?.length });
+      return json({ error: "NOT_MEMBER" }, 403);
+    }
     if (kind === "call" ? !target.calls_enabled : target.muted) return json({ sent: 0, skipped: "muted" });
   }
 
-  const m: Msg = { title: String(title).slice(0, 80), body: String(body).slice(0, 180), url, kind, conversation_id };
+  const m: Msg = { title: String(title).slice(0, 80), body: String(body).slice(0, 180), url, kind, conversation_id, call_id, call_kind };
   let sent = 0;
 
-  const { data: tokens } = await sb.from("push_tokens").select("token,platform").eq("user_id", user_id);
-  await Promise.all((tokens ?? []).map(async ({ token, platform }) => {
-    const res = platform === "android" ? await sendFcm(token, m) : await sendApns(token, m);
+  const { data: allTokens, error: tErr } = await sb.from("push_tokens").select("token,platform").eq("user_id", user_id);
+  if (tErr) console.error("[push] tokens:", tErr.message);
+  // ligação no iPhone: se tiver token VoIP, toca pelo CallKit e não manda a notificação comum
+  const hasVoip = kind === "call" && !!call_id && (allTokens ?? []).some((t) => t.platform === "ios_voip");
+  const tokens = (allTokens ?? []).filter((t) =>
+    t.platform === "ios_voip" ? hasVoip : t.platform === "ios" ? !hasVoip : true);
+  await Promise.all(tokens.map(async ({ token, platform }) => {
+    const res = platform === "android" ? await sendFcm(token, m)
+      : await sendApns(token, m, platform === "ios_voip");
     if (res === "ok") sent++;
     if (res === "gone") await sb.from("push_tokens").delete().eq("user_id", user_id).eq("token", token);
   }));
@@ -261,5 +278,6 @@ Deno.serve(async (req) => {
   const { data: subs } = await sb.from("push_subscriptions").select("subscription").eq("user_id", user_id);
   await Promise.all((subs ?? []).map(async ({ subscription }) => { if (await sendWebPush(subscription, m)) sent++; }));
 
-  return json({ sent });
+  console.log("[push]", { kind, user_id, tokens: tokens.length, sent });
+  return json({ sent, tokens: tokens.length });
 });

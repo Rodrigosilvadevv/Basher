@@ -15,6 +15,7 @@ import PinLock from './components/PinLock';
 import { SafeDateBanner } from './components/SafeDate';
 import CallScreen from './components/CallScreen';
 import { ringIncoming, onCallRowUpdate } from './lib/calls';
+import { startCallKitBridge } from './lib/callkit';
 import Login from './pages/Login';
 import Onboarding from './pages/Onboarding';
 import Nearby from './pages/Nearby';
@@ -132,6 +133,9 @@ function useLiveApp() {
     const poll = setInterval(() => document.visibilityState === 'visible' && check(), 3000);
     return () => { off(); clearInterval(poll); document.removeEventListener('visibilitychange', onVis); };
   }, []);
+
+  // iPhone: tela de chamada nativa (CallKit)
+  useEffect(() => startCallKitBridge(), []);
 
   // toque na notificação abre a conversa certa
   useEffect(() => {
