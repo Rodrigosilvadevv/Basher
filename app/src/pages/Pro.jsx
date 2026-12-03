@@ -29,7 +29,7 @@ export default function Pro() {
   const me = useApp((s) => s.me);
   const status = useApp((s) => s.status);
   const setStatus = useApp((s) => s.setStatus);
-  const [plan, setPlan] = useState('pro_yearly');
+  const [plan, setPlan] = useState('pro_monthly');
   const [prices, setPrices] = useState(() => Object.fromEntries(Object.entries(PRODUCTS).map(([k, p]) => [k, p.fallbackPrice])));
   const [trials, setTrials] = useState(() => Object.fromEntries(Object.entries(PRODUCTS).map(([k, p]) => [k, p.fallbackTrial || null])));
   const [busy, setBusy] = useState(null);
@@ -90,7 +90,7 @@ export default function Pro() {
           {!pro && (
             <>
               <div className="plans">
-                {['pro_yearly', 'pro_monthly'].map((k) => (
+                {['pro_monthly'].map((k) => (
                   <button key={k} className={`plan ${plan === k ? 'on' : ''}`} onClick={() => setPlan(k)}>
                     {PRODUCTS[k].note && <span className="plan-tag">{PRODUCTS[k].note}</span>}
                     <b>{PRODUCTS[k].title}</b>

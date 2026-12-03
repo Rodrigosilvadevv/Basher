@@ -14,6 +14,8 @@ export const cfg = {
 
 // Mesmos IDs de app/src/config/plans.js
 export const PRODUCT_KIND = {
+  'br.com.basher.app.pro_monthly': 'pro', // IDs reais da App Store (com underline)
+  'br.com.basher.app.pro_yearly': 'pro',
   'br.com.basher.app.pro.monthly': 'pro',
   'br.com.basher.app.pro.yearly': 'pro',
   'br.com.basher.app.albums10': 'album_pack',

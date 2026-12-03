@@ -101,11 +101,28 @@ class CallEngine {
     this.stream?.getTracks().forEach((t) => pc.addTrack(t, this.stream));
     pc.onicecandidate = (e) => e.candidate && this.sig.send({ type: 'ice', from: this.myId, to: userId, candidate: e.candidate.toJSON() });
     pc.ontrack = (e) => {
-      const remotes = { ...useCall.getState().remotes, [userId]: e.streams[0] };
+      // junta as faixas num stream novo (o React só reage a objeto novo; e.streams pode vir vazio)
+      const prev = useCall.getState().remotes[userId];
+      const tracks = [...(prev?.getTracks() || []).filter((t) => t.kind !== e.track.kind), e.track];
+      const remotes = { ...useCall.getState().remotes, [userId]: new MediaStream(tracks) };
       useCall.getState().set({ remotes });
-      this.markActive();
     };
     pc.onconnectionstatechange = () => {
+      console.log('[call] conexão', userId, pc.connectionState);
+      // só considera a ligação conectada quando o áudio realmente passa (antes contava ao receber a faixa)
+      if (pc.connectionState === 'connected') this.markActive();
+      if (pc.connectionState === 'failed') {
+        // tenta reiniciar o ICE uma vez antes de desistir
+        if (!pc._restarted && this.myId < userId) {
+          pc._restarted = true;
+          pc.createOffer({ iceRestart: true })
+            .then((o) => pc.setLocalDescription(o))
+            .then(() => this.sig.send({ type: 'offer', from: this.myId, to: userId, sdp: pc.localDescription }))
+            .catch(() => {});
+          return;
+        }
+        toast(env.TURN_URLS ? 'A conexão de áudio caiu.' : 'Não foi possível conectar o áudio: a rede bloqueou a ligação (servidor TURN não configurado).', 'error');
+      }
       if (['failed', 'closed'].includes(pc.connectionState)) this.dropPeer(userId);
       if (pc.connectionState === 'disconnected') setTimeout(() => pc.connectionState === 'disconnected' && this.dropPeer(userId), 8000);
     };

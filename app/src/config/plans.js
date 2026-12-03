@@ -3,7 +3,7 @@
 // O preço exibido vem da Apple; os valores abaixo são só o fallback visual.
 export const PRODUCTS = {
   pro_monthly: {
-    id: 'br.com.basher.app.pro.monthly',
+    id: 'br.com.basher.app.pro_monthly',
     kind: 'pro',
     type: 'subs',
     title: 'Pro mensal',
@@ -14,18 +14,6 @@ export const PRODUCTS = {
     // Teste grátis: o app lê da loja (oferta introdutória). Este valor só aparece se a loja não responder
     // e DEVE ser igual ao configurado no App Store Connect / Play Console (ex.: '7 dias'), ou null.
     fallbackTrial: null,
-  },
-  pro_yearly: {
-    id: 'br.com.basher.app.pro.yearly',
-    kind: 'pro',
-    type: 'subs',
-    title: 'Pro anual',
-    period: 'ano',
-    periodicity: 'anual',
-    androidPlan: 'anual',
-    fallbackPrice: 'R$ 199,90',
-    fallbackTrial: null,
-    note: 'economize 44%',
   },
   album_pack: {
     id: 'br.com.basher.app.albums10',

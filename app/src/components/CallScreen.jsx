@@ -8,7 +8,23 @@ import Avatar from './Avatar';
 function MediaEl({ stream, muted, mirror, className, video }) {
   const ref = useRef(null);
   useEffect(() => {
-    if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream || null;
+    const el = ref.current;
+    if (!el) return undefined;
+    if (el.srcObject !== stream) el.srcObject = stream || null;
+    if (!stream) return undefined;
+    // iPhone (WKWebView/Safari) costuma ignorar autoPlay em <audio> criado depois: força o play
+    // e tenta de novo no próximo toque na tela se o sistema bloquear.
+    const play = () => el.play?.().catch(() => {});
+    play();
+    const retry = () => play();
+    document.addEventListener('touchend', retry, { once: true });
+    document.addEventListener('click', retry, { once: true });
+    stream.addEventListener?.('addtrack', play);
+    return () => {
+      document.removeEventListener('touchend', retry);
+      document.removeEventListener('click', retry);
+      stream.removeEventListener?.('addtrack', play);
+    };
   }, [stream]);
   if (!video) return <audio ref={ref} autoPlay playsInline muted={muted} />;
   return <video ref={ref} className={className} autoPlay playsInline muted={muted} style={mirror ? { transform: 'scaleX(-1)' } : undefined} />;

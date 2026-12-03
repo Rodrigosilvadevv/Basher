@@ -1,0 +1,418 @@
+==========================================================================
+ BASHER — PACOTE COMPLETO PARA A REVISÃO DA APPLE (App Store Connect)
+ Gerado em 02/12/2026
+ Troque tudo que estiver entre [COLCHETES] antes de enviar.
+==========================================================================
+
+ÍNDICE
+ 1. App Review Information (notas para o revisor) — TEXTO PRONTO EM INGLÊS
+ 2. Conta de demonstração
+ 3. Respostas a perguntas que o revisor costuma fazer (em inglês, para colar
+    no Resolution Center se a Apple perguntar)
+ 4. Questionário de classificação etária (Age Rating)
+ 5. Privacidade do app (App Privacy / "rótulo nutricional")
+ 6. Criptografia (Export Compliance)
+ 7. Direitos de conteúdo, publicidade (IDFA) e outros
+ 8. Compras dentro do app — textos de cada produto
+ 9. Metadados da página (descrição, palavras-chave, URLs)
+10. Checklist final antes de clicar em "Enviar para revisão"
+
+
+==========================================================================
+1. APP REVIEW INFORMATION  →  campo "Notes" (cole tudo abaixo)
+==========================================================================
+
+Hello App Review team,
+
+Basher is a location-based social app for gay, bi, trans and queer ADULTS
+(18+) in Brazil. It is NOT a generic swipe/dating clone. Below we explain
+what is unique, how we keep users safe, and how to test every feature.
+
+WHAT MAKES BASHER DIFFERENT
+1. Private albums with control: users share private albums with a specific
+   person, set an expiration time, and can revoke access at any moment.
+   Shared photos carry a watermark with the viewer's name to discourage leaks.
+2. "Safe Date": before meeting someone, the user can share the meeting place
+   and time with a trusted contact and set a check-in reminder.
+3. Groups and in-app voice/video calls (CallKit): users can organize events
+   with friends and talk without ever sharing their phone number. Calls are
+   only possible between users who have already exchanged messages, and each
+   user can disable calls per conversation.
+4. Selfie verification badge: users take a live selfie performing a random
+   gesture; our team reviews it against profile photos and grants a blue
+   badge. This fights fake profiles and scams.
+5. Read receipts, mute per chat/group, city search ("Explore"), stories,
+   referral code for new users — all built for the Brazilian market, priced
+   in BRL, fully in Portuguese.
+
+SAFETY AND MODERATION (Guideline 1.2)
+- Report: every profile, message and post has a "Report" option
+  (reasons include underage, fake profile, harassment, nudity in public
+  photos, scam/selling, violence).
+- Block: users can block any profile; blocked users disappear for each other
+  and cannot message or call.
+- Automatic action: profiles that receive multiple reports are automatically
+  suspended until reviewed.
+- Human review: our team uses an internal moderation panel to review reports
+  (underage reports are always first in the queue), suspend/ban accounts,
+  remove photos/posts and answer support tickets, usually within 24 hours.
+- Content rules: public photos cannot contain nudity or sexual content
+  (Terms of Use). Private albums are only visible to people the owner
+  explicitly chooses, expire, and can be revoked.
+- Map privacy: positions are approximate (~200 m) and tapping a marker does
+  NOT reveal who is there. Users can hide distance and age, and Pro users
+  can browse invisibly.
+- In-app support: Settings › Help › "Fale com a equipe" (chat with our team).
+- Zero tolerance for minors: underage reports cause immediate suspension.
+
+AGE (18+)
+- The app is rated 18+. During onboarding we request the user's age range
+  through Apple's Declared Age Range API; only adults can continue, and the
+  user must also confirm the birth date. Accounts flagged as underage are
+  banned.
+
+ACCOUNT DELETION (Guideline 5.1.1(v))
+- Settings › Account › "Delete account". Deletion is immediate and removes
+  profile, photos, albums, messages and tokens.
+
+SIGN IN
+- Sign in with Apple and Sign in with Google are both available on the
+  first screen (Guideline 4.8).
+
+IN-APP PURCHASES (all through Apple, Guideline 3.1.1)
+- Basher Pro Monthly / Basher Pro Yearly (auto-renewable): unlimited
+  private album shares, advanced filters, invisible mode, hide read
+  receipts, Explore other cities, more profiles in the grid, group creation.
+- Extra albums (10 shares, consumable).
+- Create a group (consumable).
+- Restore Purchases: Settings › Plan › "Restore purchases".
+- Links to Terms of Use and Privacy Policy are shown on the purchase screen.
+
+HOW TO TEST (with the demo account below)
+- Grid ("Perto"): profiles near you. Map tab: approximate positions.
+- Open any profile › chat › send a message.
+- Calls: open a conversation where both users already exchanged messages ›
+  phone or camera icon at the top. (Microphone/camera permission is
+  requested on first use.)
+- Groups: Chats tab › "Criar grupo".
+- Private albums: Profile › Albums › create › share from a chat.
+- Safe Date: shield icon inside a chat.
+- Report/Block: profile › "..." menu.
+- Selfie verification: Profile › "Verificar perfil".
+- Support chat: Settings › "Fale com a equipe".
+- Purchases: Profile › Basher Pro.
+- Location is used only to show approximate distance; if denied, the app
+  still works with limited features.
+
+BACKGROUND MODES
+- voip / remote-notification: incoming calls are shown with CallKit even
+  when the app is closed (every VoIP push is reported to CallKit).
+- audio: keeps an active voice/video call running when the user leaves the
+  app.
+
+CONTACT DURING REVIEW
+- [SEU NOME] — [SEU E-MAIL] — [SEU TELEFONE COM +55]
+
+Thank you!
+
+
+==========================================================================
+2. CONTA DE DEMONSTRAÇÃO  (campos "Sign-in required")
+==========================================================================
+
+[✓] Sign-in required
+User name:  [EMAIL DA CONTA GOOGLE DE TESTE]
+Password:   [SENHA]
+
+Antes de enviar:
+- Entre com essa conta no app, termine o cadastro (nome, foto SEM nudez,
+  idade, termos) e deixe pelo menos 1 conversa com mensagens trocadas com
+  outra conta sua — assim o revisor consegue testar ligação e chat.
+- Desative a verificação em 2 etapas dessa conta Google (o revisor não tem
+  seu celular). Se não puder, explique no campo de notas.
+- Opcional: deixe a conta como Pro (via ID de indicação ou pelo banco) para
+  o revisor ver os recursos pagos. Se fizer isso, avise nas notas:
+  "The demo account already has Pro enabled so you can see paid features."
+
+
+==========================================================================
+3. RESPOSTAS PRONTAS (Resolution Center) — cole a que a Apple pedir
+==========================================================================
+
+--- 3.1  Se recusarem por 4.3(b) "Spam / dating category saturated" ---
+Thank you for the review. Basher is not a duplicate dating app. It focuses
+on safety and privacy for the LGBTQIA+ community in Brazil, with features we
+have not found combined in other apps: revocable expiring private albums with
+viewer watermark, Safe Date check-in with a trusted contact, groups plus
+in-app voice/video calls so users never share their phone number, and a
+human-reviewed selfie verification badge. The app is localized for Brazil
+(Portuguese, BRL pricing, local support). We would be happy to walk through
+the app in an App Review appointment.
+
+--- 3.2  Se pedirem detalhes de moderação (1.2) ---
+Basher includes: (1) report on every profile, message and post; (2) block
+that hides users from each other; (3) automatic suspension after multiple
+reports; (4) a moderation team using an internal panel, reviewing reports
+within 24 hours, with underage reports prioritized; (5) published contact
+information and in-app support chat; (6) Terms of Use that forbid nudity in
+public photos, harassment and minors, with account bans for violations.
+
+--- 3.3  Se perguntarem sobre conteúdo adulto nos álbuns privados ---
+Private albums are not public content. They are only visible to a person
+the owner explicitly selects, expire automatically and can be revoked. They
+are not discoverable, searchable or shown in the grid. Users can report any
+album content they receive, and our team removes it and suspends the sender.
+
+--- 3.4  Se perguntarem sobre verificação de idade ---
+The app is rated 18+. On onboarding we use Apple's Declared Age Range API
+and require the user's birth date; only adults can proceed. Underage reports
+lead to immediate suspension and review.
+
+--- 3.5  Se perguntarem por que usa localização ---
+Location is used only to show approximate distance to nearby users and the
+approximate map. Coordinates are rounded (~200 m) on the server and exact
+locations are never shown to other users. The app works without location
+with limited features.
+
+--- 3.6  Se perguntarem sobre "voip" / "audio" em segundo plano ---
+Basher offers in-app voice and video calls. "voip" is used with PushKit to
+show incoming calls through CallKit, and every VoIP push is reported to
+CallKit. "audio" keeps an ongoing call active when the user switches apps.
+
+--- 3.7  Se perguntarem sobre o ID de indicação ---
+Pro subscribers receive a 7-digit referral code. A brand-new account
+(within 48 hours of creation) can enter one code once to receive 30 days of
+Pro for free. No payment or reward outside the App Store is involved.
+
+--- 3.8  Se o login com Google não funcionar para eles ---
+Please use Sign in with Apple, or the demo Google account provided in the
+App Review Information. If two-factor authentication appears, contact us at
+[SEU E-MAIL] / [TELEFONE] and we will respond immediately.
+
+
+==========================================================================
+4. CLASSIFICAÇÃO ETÁRIA (App Information › Age Rating)
+==========================================================================
+Responda assim (o resultado deve ser 18+):
+
+Recursos do app / In-App Controls:
+- Parental controls ...................................... NO
+- Age assurance ........................................... YES
+
+Recursos / Capabilities:
+- Unrestricted web access ................................ NO
+- User-generated content ................................. YES
+- Messaging and chat ...................................... YES
+- Advertising ............................................. NO
+
+Temas maduros / Mature themes:
+- Profanity or crude humor ............................... INFREQUENT
+- Horror/fear themes ...................................... NONE
+- Alcohol, tobacco, or drug use or references ........... INFREQUENT
+  (usuários podem mencionar em perfis/mensagens)
+- Mature or suggestive themes ............................ FREQUENT
+- Sexual content or nudity ................................ INFREQUENT / MILD
+  (fotos públicas sem nudez; conteúdo é de usuários)
+- Graphic sexual content and nudity ...................... NONE
+- Violence (cartoon / realistic / prolonged) ............ NONE
+- Gambling / simulated gambling / contests ............... NONE
+- Medical or treatment information ....................... INFREQUENT
+  (campo opcional de PrEP/teste no perfil)
+
+Categoria especial:
+- "Is this a dating app / does it facilitate meeting strangers?" → YES
+  (se aparecer essa pergunta; ela força 18+).
+
+Override: se a classificação calculada não der 18+, marque
+"Age rating override → 18+".
+
+
+==========================================================================
+5. PRIVACIDADE DO APP (App Privacy)
+==========================================================================
+Pergunta inicial: "Do you or your third-party partners collect data from
+this app?" → YES
+
+Tracking (rastreamento entre apps/sites de terceiros): NÃO.
+→ Em todos os itens abaixo, "Used for tracking?" = NO
+→ "Linked to the user's identity?" = YES (em todos)
+
+Marque estes tipos de dados:
+
+CONTACT INFO
+- Name ............... App Functionality
+- Email Address ...... App Functionality, Account management
+
+HEALTH & FITNESS
+- Health ............. App Functionality (campo opcional PrEP / último teste)
+
+SENSITIVE INFO
+- Sensitive Info ..... App Functionality (orientação sexual e identidade são
+                       implícitas no uso do app; posição/tribos no perfil)
+
+LOCATION
+- Coarse Location .... App Functionality
+  (NÃO marque Precise Location: o servidor arredonda ~200 m)
+  → Se o app enviar a posição exata do aparelho ao servidor antes de
+    arredondar, a Apple pode considerar "Precise". Para ser 100% correto,
+    marque "Precise Location — App Functionality" também.
+
+USER CONTENT
+- Photos or Videos ... App Functionality
+- Audio Data ......... NÃO (as ligações não são gravadas nem guardadas)
+- Emails or Text Messages / Other User Content ... App Functionality
+  (mensagens do chat, bio, posts, stories, suporte, selfie de verificação)
+- Customer Support ... App Functionality
+
+IDENTIFIERS
+- User ID ............ App Functionality
+- Device ID .......... App Functionality (token de notificação/ligação)
+
+PURCHASES
+- Purchase History ... App Functionality
+
+USAGE DATA
+- Product Interaction  App Functionality (visitas ao perfil, último acesso)
+
+DIAGNOSTICS
+- Crash Data ......... marque só se usar alguma ferramenta de crash
+                       (hoje o app não usa → NÃO)
+
+NÃO coleta: financeiro (pagamento é pela Apple), contatos, histórico de
+navegação, histórico de busca, dados físicos de corpo além do perfil
+(altura/peso entram em "Other User Content").
+
+Privacy Policy URL: [https://SEU-SITE/privacidade]
+User Privacy Choices URL (opcional): [https://SEU-SITE/privacidade#seus-direitos]
+
+
+==========================================================================
+6. CRIPTOGRAFIA (Export Compliance)
+==========================================================================
+"Does your app use encryption?" → YES
+"Does your app qualify for any of the exemptions in Category 5, Part 2?"
+→ YES: o app só usa criptografia padrão do sistema (HTTPS/TLS e a
+  criptografia padrão do WebRTC). Não implementa algoritmo próprio.
+→ Resultado: não precisa de documento.
+
+Para não perguntar a cada build, no Info.plist:
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
+
+
+==========================================================================
+7. OUTRAS PERGUNTAS DO APP STORE CONNECT
+==========================================================================
+- Content Rights: "Does your app contain, show, or access third-party
+  content?" → YES (conteúdo enviado por usuários; mapa do OpenStreetMap).
+  "Do you have all necessary rights?" → YES (Termos de Uso dão licença do
+  conteúdo dos usuários; mapa usado conforme licença ODbL/atribuição).
+- Advertising Identifier (IDFA): NÃO usa.
+- Government / regulated: não se aplica.
+- Kids category: NÃO.
+- Made for Kids: NÃO.
+- Availability: Brasil (pode liberar outros países depois).
+- Price: Gratuito (com compras dentro do app).
+- Category: Primary = Social Networking ; Secondary = Lifestyle
+  (evite "Dating" como primária se quiser reduzir risco de 4.3b; se a
+  Apple pedir, mude).
+- Copyright: © 2026 [NOME / RAZÃO SOCIAL]
+- Digital Services Act (UE): só se distribuir na UE. Se aparecer, marque
+  "trader" e preencha os dados da empresa.
+
+
+==========================================================================
+8. COMPRAS DENTRO DO APP — textos para cada produto
+==========================================================================
+(Cada produto precisa: nome, descrição, preço, captura de tela da tela de
+compra e nota de revisão.)
+
+[br.com.basher.app.pro.monthly] — Assinatura renovável, 1 mês
+ Nome: Basher Pro Mensal
+ Descrição: Álbuns ilimitados, filtros, modo invisível e muito mais.
+ Nota de revisão: Unlocks Pro features: unlimited private album shares,
+   advanced filters, invisible mode, hide read receipts, explore other
+   cities and group creation. Purchase from Profile › Basher Pro.
+
+[br.com.basher.app.pro.yearly] — Assinatura renovável, 1 ano
+ Nome: Basher Pro Anual
+ Descrição: Todos os recursos Pro por 12 meses, com desconto.
+ Nota de revisão: Same as monthly, billed yearly.
+
+ → Coloque os dois no MESMO grupo de assinaturas ("Basher Pro").
+
+[br.com.basher.app.albums10] — Consumível
+ Nome: +10 envios de álbum
+ Descrição: Compartilhe álbuns privados mais 10 vezes.
+ Nota de revisão: Adds 10 private album shares for free users. Profile ›
+   Albums › share when the monthly limit is reached.
+
+[br.com.basher.app.group] — Consumível
+ Nome: Criar um grupo
+ Descrição: Crie um grupo sem limite de pessoas.
+ Nota de revisão: Allows a free user to create one group. Chats ›
+   "Criar grupo".
+
+Contratos: "Apps pagos" ATIVO, com banco e impostos preenchidos.
+
+
+==========================================================================
+9. METADADOS DA PÁGINA
+==========================================================================
+Nome: Basher
+Subtítulo (30): Encontros, grupos e segurança
+Texto promocional (170):
+ O app brasileiro para a comunidade LGBTQIA+: conheça gente perto, crie
+ grupos, ligue sem passar seu número e marque encontros com segurança.
+
+Descrição:
+ Basher é o app para homens gays, bi, trans e queer conhecerem gente por
+ perto com privacidade e segurança.
+
+ • Veja quem está perto, com distância aproximada
+ • Converse, mande fotos e ligue por voz ou vídeo sem passar seu número
+ • Crie grupos para combinar rolês com os amigos
+ • Álbuns privados com prazo de expiração e acesso que você pode revogar
+ • Encontro Seguro: avise alguém de confiança onde e quando vai ser o
+   encontro
+ • Selo de verificado por selfie contra perfis falsos
+ • Explore outras cidades antes de viajar
+ • Esconda distância, idade e o "visto"
+ • Bloqueie e denuncie em um toque — nossa equipe revisa tudo
+
+ Basher Pro: álbuns ilimitados, filtros avançados, modo invisível, ver
+ outras cidades e mais. A assinatura renova automaticamente, a menos que
+ seja cancelada até 24 horas antes do fim do período, em Ajustes ›
+ Assinaturas.
+
+ Exclusivo para maiores de 18 anos.
+ Termos: [URL TERMOS]   Privacidade: [URL PRIVACIDADE]
+
+Palavras-chave (100, separadas por vírgula, sem espaço):
+ gay,lgbt,bi,trans,queer,encontro,chat,grupo,perto,amizade,namoro,orgulho
+
+Support URL:   [https://SEU-SITE/suporte  ou  mailto não é aceito — precisa
+               ser uma página com contato]
+Marketing URL: [https://SEU-SITE]
+Privacy URL:   [https://SEU-SITE/privacidade]
+
+Capturas de tela: NÃO use fotos com nudez, roupa íntima explícita ou
+pessoas reais sem autorização. Prefira telas com perfis de demonstração
+(ilustrações/fotos autorizadas), chat, grupos, ligação e Encontro Seguro.
+
+
+==========================================================================
+10. CHECKLIST FINAL
+==========================================================================
+[ ] Backend no ar (Render basher-api e basher-web Live, Supabase ativo)
+[ ] Migrações rodadas: calls/receipts, admin_panel, selfie, video_limit
+[ ] Conta de teste cadastrada, com conversa e (opcional) Pro
+[ ] 4 produtos "Pronto para enviar", adicionados à versão
+[ ] Contrato de Apps Pagos ativo
+[ ] Termos e Privacidade com CNPJ e responsável pelos dados preenchidos
+[ ] Página de suporte com contato funcionando
+[ ] Age Rating = 18+
+[ ] App Privacy preenchido como na seção 5
+[ ] ITSAppUsesNonExemptEncryption = false no Info.plist
+[ ] Capturas sem nudez
+[ ] Notas da seção 1 coladas, com contato e conta de teste
