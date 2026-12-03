@@ -22,9 +22,31 @@ async function getPlugin() {
   return plugin;
 }
 
-export async function loadPrices() {
+// Converte o período de teste vindo da loja em texto ("7 dias", "1 mês").
+const UNITS = [['dia', 'dias'], ['semana', 'semanas'], ['mês', 'meses'], ['ano', 'anos']];
+const UNIT_NAMES = { day: 0, week: 1, month: 2, year: 3 };
+function trialFromStore(p) {
+  const intro = p?.introductoryPrice || p?.introPrice || p?.freeTrial;
+  if (!intro) return null;
+  const mode = intro.paymentMode;
+  const free = mode === 2 || mode === 'FREE_TRIAL' || mode === 'freeTrial' || Number(intro.price) === 0;
+  if (!free) return null;
+  const period = intro.subscriptionPeriod || intro.period || {};
+  let n = Number(period.numberOfUnits ?? intro.numberOfUnits ?? 0);
+  let u = period.unit ?? intro.unit;
+  if (typeof u === 'string') u = UNIT_NAMES[u.toLowerCase()];
+  // Google Play devolve ISO 8601 (P7D, P1W, P1M)
+  const iso = /^P(\d+)([DWMY])$/.exec(intro.billingPeriod || intro.periodIso || '');
+  if (iso) { n = Number(iso[1]); u = 'DWMY'.indexOf(iso[2]); }
+  if (!n || u == null || !UNITS[u]) return null;
+  return `${n} ${UNITS[u][n === 1 ? 0 : 1]}`;
+}
+
+// Preços + período de teste grátis (quando configurado na loja).
+export async function loadOffers() {
   const prices = Object.fromEntries(Object.entries(PRODUCTS).map(([k, p]) => [k, p.fallbackPrice]));
-  if (env.DEMO || !native()) return prices;
+  const trials = Object.fromEntries(Object.entries(PRODUCTS).map(([k, p]) => [k, p.fallbackTrial || null]));
+  if (env.DEMO || !native()) return { prices, trials };
   try {
     const { NativePurchases, PURCHASE_TYPE } = await getPlugin();
     const byId = {};
@@ -34,13 +56,34 @@ export async function loadPrices() {
         productIdentifiers: ids,
         productType: type === 'subs' ? PURCHASE_TYPE.SUBS : PURCHASE_TYPE.INAPP,
       });
-      products.forEach((p) => (byId[p.identifier] = p.priceString));
+      products.forEach((p) => (byId[p.identifier] = p));
     }
-    Object.entries(PRODUCTS).forEach(([k, p]) => byId[p.id] && (prices[k] = byId[p.id]));
+    Object.entries(PRODUCTS).forEach(([k, p]) => {
+      const sp = byId[p.id];
+      if (!sp) return;
+      if (sp.priceString) prices[k] = sp.priceString;
+      if (p.type === 'subs') trials[k] = trialFromStore(sp);
+    });
   } catch (e) {
     console.warn('[iap] preços indisponíveis', e);
   }
-  return prices;
+  return { prices, trials };
+}
+
+export async function loadPrices() {
+  return (await loadOffers()).prices;
+}
+
+// Abre Termos/Privacidade: no app nativo usa o navegador do sistema (target=_blank pode não abrir no WebView).
+export async function openExternal(url) {
+  if (native()) {
+    try {
+      const { Browser } = await import('@capacitor/browser');
+      await Browser.open({ url });
+      return;
+    } catch { /* cai no window.open */ }
+  }
+  window.open(url, '_blank', 'noopener');
 }
 
 async function verifyAndFinish(tx) {

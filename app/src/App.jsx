@@ -140,6 +140,13 @@ function useLiveApp() {
   // iPhone: tela de chamada nativa (CallKit)
   useEffect(() => startCallKitBridge(), []);
 
+  // avisos de diagnóstico das notificações (aparecem na tela do celular)
+  useEffect(() => {
+    const show = (e) => e.detail && toast(e.detail, 'error');
+    window.addEventListener('basher:toast', show);
+    return () => window.removeEventListener('basher:toast', show);
+  }, []);
+
   // toque na notificação abre a conversa certa
   useEffect(() => {
     const go = (e) => e.detail && nav(e.detail);

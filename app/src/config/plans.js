@@ -8,8 +8,12 @@ export const PRODUCTS = {
     type: 'subs',
     title: 'Pro mensal',
     period: 'mês',
+    periodicity: 'mensal',
     androidPlan: 'mensal', // ID do plano básico no Google Play Console
     fallbackPrice: 'R$ 29,90',
+    // Teste grátis: o app lê da loja (oferta introdutória). Este valor só aparece se a loja não responder
+    // e DEVE ser igual ao configurado no App Store Connect / Play Console (ex.: '7 dias'), ou null.
+    fallbackTrial: null,
   },
   pro_yearly: {
     id: 'br.com.basher.app.pro.yearly',
@@ -17,8 +21,10 @@ export const PRODUCTS = {
     type: 'subs',
     title: 'Pro anual',
     period: 'ano',
+    periodicity: 'anual',
     androidPlan: 'anual',
     fallbackPrice: 'R$ 199,90',
+    fallbackTrial: null,
     note: 'economize 44%',
   },
   album_pack: {

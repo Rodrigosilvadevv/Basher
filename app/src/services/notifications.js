@@ -43,11 +43,15 @@ export async function registerAPNs(userId) {
           { user_id: uid, token, platform, updated_at: new Date().toISOString() },
           { onConflict: 'user_id,token' }
         );
-        if (error) console.error('[push] erro upsert:', error.message);
+        if (error) {
+          console.error('[push] erro upsert:', error.message);
+          window.dispatchEvent(new CustomEvent('basher:toast', { detail: `Notificações: não salvou o aparelho (${error.message})` }));
+        }
       });
 
       PushNotifications.addListener('registrationError', (err) => {
         console.error('[push] ERRO registro:', err);
+        window.dispatchEvent(new CustomEvent('basher:toast', { detail: `Notificações: a Apple recusou o registro (${err?.error || err?.message || 'erro'})` }));
       });
 
       // Abre a tela certa quando o usuário toca na notificação

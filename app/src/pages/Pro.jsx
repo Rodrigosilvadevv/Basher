@@ -7,7 +7,7 @@ import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
 import { env } from '../lib/env';
 import { PRODUCTS, PRO_FEATURES } from '../config/plans';
-import { buy, restore, loadPrices, manageSubscriptionsUrl, storeName, isAndroid } from '../services/purchases';
+import { buy, restore, loadOffers, openExternal, manageSubscriptionsUrl, storeName, isAndroid } from '../services/purchases';
 import TopBar from '../components/TopBar';
 import { MyReferral, RedeemReferral } from '../components/Referral';
 import { tap } from '../lib/haptics';
@@ -31,10 +31,13 @@ export default function Pro() {
   const setStatus = useApp((s) => s.setStatus);
   const [plan, setPlan] = useState('pro_yearly');
   const [prices, setPrices] = useState(() => Object.fromEntries(Object.entries(PRODUCTS).map(([k, p]) => [k, p.fallbackPrice])));
+  const [trials, setTrials] = useState(() => Object.fromEntries(Object.entries(PRODUCTS).map(([k, p]) => [k, p.fallbackTrial || null])));
   const [busy, setBusy] = useState(null);
   const pro = !!status?.is_pro;
+  const trial = trials[plan];
+  const legalLink = (url) => (e) => { e.preventDefault(); openExternal(url); };
 
-  useEffect(() => { loadPrices().then(setPrices); }, []);
+  useEffect(() => { loadOffers().then((o) => { setPrices(o.prices); setTrials(o.trials); }); }, []);
 
   const purchase = async (key) => {
     setBusy(key);
@@ -92,17 +95,38 @@ export default function Pro() {
                     {PRODUCTS[k].note && <span className="plan-tag">{PRODUCTS[k].note}</span>}
                     <b>{PRODUCTS[k].title}</b>
                     <span className="plan-price num">{prices[k]}</span>
-                    <small>por {PRODUCTS[k].period}</small>
+                    <small>por {PRODUCTS[k].period} · cobrança {PRODUCTS[k].periodicity}</small>
+                    {trials[k] && <small className="plan-trial">{trials[k]} grátis, depois {prices[k]}/{PRODUCTS[k].period}</small>}
                   </button>
                 ))}
               </div>
+              <div className="billing-summary" role="note" aria-live="polite" style={{ margin: '14px 0 10px', padding: '12px 14px', borderRadius: 14, background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.12)', textAlign: 'center', lineHeight: 1.45 }}>
+                {trial ? (
+                  <>
+                    <b>{trial} grátis.</b> Depois, <b>{prices[plan]} por {PRODUCTS[plan].period}</b> (cobrança {PRODUCTS[plan].periodicity}, renovação automática).
+                    <br /><small className="muted">Cancele até 24 h antes do fim do teste e nada será cobrado.</small>
+                  </>
+                ) : (
+                  <>
+                    <b>{prices[plan]} por {PRODUCTS[plan].period}</b> (cobrança {PRODUCTS[plan].periodicity}, renovação automática).
+                  </>
+                )}
+              </div>
               <button className="btn btn-primary btn-block pro-cta" disabled={!!busy} onClick={() => purchase(plan)}>
-                {busy === plan ? <span className="spinner" /> : <Icons.Crown size={18} />} Assinar com {isAndroid() ? 'o Google Play' : 'a Apple'}
+                {busy === plan ? <span className="spinner" /> : <Icons.Crown size={18} />}{' '}
+                {trial ? `Começar ${trial} grátis` : `Assinar por ${prices[plan]}/${PRODUCTS[plan].period}`}
               </button>
               <p className="faint tiny legal">
-                Assinatura com renovação automática de {prices[plan]} por {PRODUCTS[plan].period}, cobrada na sua conta {storeName()}. Renova
-                automaticamente, a menos que seja cancelada até 24 h antes do fim do período, {isAndroid() ? 'no Google Play › Pagamentos e assinaturas' : 'em Ajustes › Assinaturas'}. Veja os{' '}
-                <a href={env.TERMS_URL} target="_blank" rel="noreferrer">Termos</a> e a <a href={env.PRIVACY_URL} target="_blank" rel="noreferrer">Privacidade</a>.
+                {trial
+                  ? `Após o teste grátis de ${trial}, você será cobrado ${prices[plan]} por ${PRODUCTS[plan].period} na sua conta ${storeName()}, de forma recorrente (${PRODUCTS[plan].periodicity}). `
+                  : `Cobrança de ${prices[plan]} por ${PRODUCTS[plan].period} na sua conta ${storeName()}, de forma recorrente (${PRODUCTS[plan].periodicity}). `}
+                A assinatura renova automaticamente pelo mesmo valor e período, a menos que seja cancelada até 24 h antes do fim do período atual, {isAndroid() ? 'no Google Play › Pagamentos e assinaturas' : 'em Ajustes › seu nome › Assinaturas'}.
+                {' '}Ao assinar, você concorda com os termos abaixo.
+              </p>
+              <p className="tiny legal-links" style={{ textAlign: 'center', margin: '8px 0 0' }}>
+                <a href={env.TERMS_URL} onClick={legalLink(env.TERMS_URL)} style={{ textDecoration: 'underline' }}>Termos de Uso (EULA)</a>
+                {'  ·  '}
+                <a href={env.PRIVACY_URL} onClick={legalLink(env.PRIVACY_URL)} style={{ textDecoration: 'underline' }}>Política de Privacidade</a>
               </p>
             </>
           )}
