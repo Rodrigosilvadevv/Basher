@@ -28,6 +28,11 @@ const MESSAGES = {
   IAP_CANCELLED: 'Compra cancelada.',
   NETWORK: 'Sem conexão. Tente de novo.',
   TITLE_REQUIRED: 'Dê um nome ao grupo.',
+  EMAIL_TAKEN: 'Já existe uma conta com este e-mail. Toque em Entrar.',
+  INVALID_CREDENTIALS: 'E-mail ou senha incorretos.',
+  WEAK_PASSWORD: 'Senha fraca. Use pelo menos 6 caracteres.',
+  INVALID_EMAIL: 'Informe um e-mail válido.',
+  RATE_LIMIT: 'Muitas tentativas. Aguarde um pouco e tente de novo.',
 };
 
 export class AppError extends Error {
@@ -44,7 +49,17 @@ export function toAppError(err) {
   const code = Object.keys(MESSAGES).find((k) => raw.includes(k));
   if (code) return new AppError(code);
   if (/fetch|network|Failed to fetch/i.test(raw)) return new AppError('NETWORK');
-  return new AppError('UNKNOWN', raw.length < 140 ? raw : 'Algo deu errado. Tente de novo.');
+  // Erros de login do Supabase em português
+  if (/invalid login credentials/i.test(raw)) return new AppError('INVALID_CREDENTIALS');
+  if (/already registered|already been registered|user_already_exists/i.test(raw)) return new AppError('EMAIL_TAKEN');
+  if (/password should be|weak.?password/i.test(raw)) return new AppError('WEAK_PASSWORD');
+  if (/invalid.*email|email.*invalid/i.test(raw)) return new AppError('INVALID_EMAIL');
+  if (/rate limit|too many/i.test(raw)) return new AppError('RATE_LIMIT');
+  // Mensagens amigáveis em português vindas do servidor podem aparecer.
+  if (raw.length < 140 && /[áéíóúâêôãõç]/i.test(raw) && !/[{}_<>]|uuid|relation|column|sql|key|token|jwt|[0-9a-f]{8}-/i.test(raw)) return new AppError('UNKNOWN', raw);
+  // Nunca mostrar ao usuário mensagens técnicas (IDs, tabelas, chaves, SQL, tokens).
+  console.warn('[erro]', raw);
+  return new AppError('UNKNOWN', 'Algo deu errado. Tente de novo.');
 }
 
 export const errorMessage = (e) => toAppError(e).message;

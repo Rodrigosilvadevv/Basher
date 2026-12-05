@@ -6,7 +6,7 @@ const Icons = { Crown, Infinity: InfinityIcon, SlidersHorizontal, Globe, EyeOff,
 import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
 import { env } from '../lib/env';
-import { PRODUCTS, PRO_FEATURES } from '../config/plans';
+import { PRODUCTS, PRO_FEATURES, LIMITS } from '../config/plans';
 import { buy, restore, loadOffers, openExternal, manageSubscriptionsUrl, storeName, isAndroid } from '../services/purchases';
 import TopBar from '../components/TopBar';
 import { MyReferral, RedeemReferral } from '../components/Referral';
@@ -22,6 +22,33 @@ const REASONS = {
   grupos: 'Crie grupos sem pagar por cada um.',
   visto: 'Leia mensagens sem mostrar o “visto”.',
 };
+
+const PlanDetails = ({ prices }) => (
+  <div className="section plan-details" style={{ marginTop: 18 }}>
+    <div className="section-title">Como funciona cada opção</div>
+    <div className="list" style={{ padding: '12px 14px', lineHeight: 1.5, fontSize: 14 }}>
+      <p style={{ margin: '0 0 10px' }}>
+        <b>Grátis</b> · sem custo. Inclui ver até {LIMITS.freeGridLimit} perfis por perto, chat, mapa, modo Agora,
+        stories, Encontro Seguro e {LIMITS.albumFreeMonthly} envios de álbum privado por mês. Não inclui filtros avançados,
+        explorar outras cidades, modo invisível, lista de quem te viu nem criação de grupos sem custo.
+      </p>
+      <p style={{ margin: '0 0 10px' }}>
+        <b>{PRODUCTS.pro_monthly.title}</b> · {prices.pro_monthly} por {PRODUCTS.pro_monthly.period}, assinatura com renovação automática.
+        Libera tudo da lista acima: perfis sem limite, filtros avançados, explorar cidades, modo invisível, quem me viu,
+        álbuns ilimitados, grupos grátis e o brilho Pro. Não inclui verificação de perfil paga, destaque garantido
+        nem garantia de encontros ou respostas. Cancele quando quiser nos Ajustes da loja; o acesso continua até o fim do período já pago.
+      </p>
+      <p style={{ margin: '0 0 10px' }}>
+        <b>{PRODUCTS.album_pack.title}</b> · {prices.album_pack}, compra única (não é assinatura). Adiciona {LIMITS.albumPackSize} envios de álbum
+        além dos {LIMITS.albumFreeMonthly} grátis do mês. Os créditos não expiram e não são reembolsáveis após o uso. Não libera outros recursos Pro.
+      </p>
+      <p style={{ margin: 0 }}>
+        <b>{PRODUCTS.group.title}</b> · {prices.group}, compra única (não é assinatura). Permite criar um grupo, sem limite de pessoas.
+        Não libera outros recursos Pro.
+      </p>
+    </div>
+  </div>
+);
 
 export default function Pro() {
   const [params] = useSearchParams();
@@ -87,6 +114,8 @@ export default function Pro() {
             })}
           </div>
 
+          <PlanDetails prices={prices} />
+
           {!pro && (
             <>
               <div className="plans">
@@ -149,6 +178,16 @@ export default function Pro() {
               </div>
             </div>
           </div>
+
+          <p className="faint tiny legal" style={{ marginTop: 10 }}>
+            Compras avulsas são cobradas uma única vez na sua conta {storeName()}, não renovam e são de uso pessoal na sua conta Basher.
+            Ao comprar, você concorda com os Termos de Uso (EULA) e a Política de Privacidade.
+          </p>
+          <p className="tiny legal-links" style={{ textAlign: 'center', margin: '8px 0 0' }}>
+            <a href={env.TERMS_URL} onClick={legalLink(env.TERMS_URL)} style={{ textDecoration: 'underline' }}>Termos de Uso (EULA)</a>
+            {'  ·  '}
+            <a href={env.PRIVACY_URL} onClick={legalLink(env.PRIVACY_URL)} style={{ textDecoration: 'underline' }}>Política de Privacidade</a>
+          </p>
 
           <button className="btn btn-ghost btn-block" style={{ marginTop: 18 }} onClick={doRestore} disabled={!!busy}>
             {busy === 'restore' ? <span className="spinner" /> : 'Restaurar compras'}

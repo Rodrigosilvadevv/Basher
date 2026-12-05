@@ -375,6 +375,14 @@ export const api = {
       });
       window.dispatchEvent(new Event('basher-demo-auth'));
     },
+    async signInWithEmail(email) {
+      await this.signIn('email');
+      mut((d) => { d.session.user.email = email; });
+    },
+    async signUpWithEmail(email) {
+      await this.signIn('email');
+      mut((d) => { d.session.user.email = email; });
+    },
     async handleDeepLink() {
       return false;
     },

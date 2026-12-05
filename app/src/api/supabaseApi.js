@@ -167,6 +167,23 @@ export const api = {
         await Browser.open({ url: data.url, presentationStyle: 'popover' });
       }
     },
+    // ── E-mail e senha (sem confirmação de e-mail e sem recuperação de senha) ──
+    async signInWithEmail(email, password) {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw toAppError(error);
+    },
+    async signUpWithEmail(email, password) {
+      const { data, error } = await supabase.auth.signUp({ email, password });
+      if (error) throw toAppError(error);
+      // Se o e-mail já existe, o Supabase devolve um usuário sem identidades.
+      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        throw new AppError('EMAIL_TAKEN');
+      }
+      if (!data?.session) {
+        const r = await supabase.auth.signInWithPassword({ email, password });
+        if (r.error) throw toAppError(r.error);
+      }
+    },
     // iOS: o OAuth volta por deep link basher://auth/callback?code=...
     async handleDeepLink(url) {
       if (!url?.startsWith(env.DEEP_LINK)) return false;
