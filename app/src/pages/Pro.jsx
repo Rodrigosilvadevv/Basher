@@ -70,8 +70,17 @@ export default function Pro() {
     setBusy(key);
     tap('Medium');
     try {
-      const s = await buy(key, me.id);
+      let s = await buy(key, me.id);
+      // A loja pode devolver uma transação antiga/vencida (comum no sandbox e quando já existe assinatura).
+      // Antes de dar boas-vindas, confirmamos que o Pro está ativo; se não, buscamos a transação mais recente.
+      if (PRODUCTS[key].kind === 'pro' && !s?.is_pro) {
+        try { s = await restore(me.id); } catch { /* segue com o status atual */ }
+      }
       setStatus(s);
+      if (PRODUCTS[key].kind === 'pro' && !s?.is_pro) {
+        toast('A compra foi registrada, mas a assinatura ainda não está ativa. Toque em "Restaurar compras" em alguns instantes.', 'error');
+        return;
+      }
       toast(PRODUCTS[key].kind === 'pro' ? 'Bem-vindo ao Basher Pro 👑' : 'Compra concluída', 'success');
     } catch (e) {
       if (e.code !== 'IAP_CANCELLED') toast(errorMessage(e), 'error');

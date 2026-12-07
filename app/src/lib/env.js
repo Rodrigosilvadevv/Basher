@@ -14,7 +14,7 @@ export const env = {
   // Páginas legais: servidas pelo Render (domínio padrão do Render).
   TERMS_URL: (import.meta.env.VITE_LEGAL_URL || 'https://basher-s4uq.onrender.com').replace(/\/$/, '') + '/legal/termos.html',
   PRIVACY_URL: (import.meta.env.VITE_LEGAL_URL || 'https://basher-s4uq.onrender.com').replace(/\/$/, '') + '/legal/privacidade.html',
-  SUPPORT_EMAIL: 'suporte@basher.com.br',
+  SUPPORT_EMAIL: 'rodrigoss1053@gmail.com',
   // Ligações: servidor TURN (recomendado em produção; sem ele parte das redes 4G/5G não conecta).
   TURN_URLS: import.meta.env.VITE_TURN_URLS || '',
   TURN_USERNAME: import.meta.env.VITE_TURN_USERNAME || '',
