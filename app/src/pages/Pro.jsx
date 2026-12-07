@@ -83,7 +83,7 @@ export default function Pro() {
       }
       toast(PRODUCTS[key].kind === 'pro' ? 'Bem-vindo ao Basher Pro 👑' : 'Compra concluída', 'success');
     } catch (e) {
-      if (e.code !== 'IAP_CANCELLED') toast(errorMessage(e), 'error');
+      if (e.code !== 'IAP_CANCELLED') toast(e?.code === 'UNKNOWN' || !e?.code ? `Erro na compra: ${String(e?.message || e).slice(0, 160)}` : errorMessage(e), 'error');
     } finally {
       setBusy(null);
     }
@@ -94,7 +94,7 @@ export default function Pro() {
       setStatus(await restore(me.id));
       toast('Compras restauradas', 'success');
     } catch (e) {
-      toast(errorMessage(e), 'error');
+      toast(e?.code === 'UNKNOWN' || !e?.code ? `Erro ao restaurar: ${String(e?.message || e).slice(0, 160)}` : errorMessage(e), 'error');
     } finally {
       setBusy(null);
     }

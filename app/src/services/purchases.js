@@ -134,12 +134,21 @@ export async function restore(userId) {
   if (env.DEMO) return api.myStatus();
   if (!native()) throw new AppError('IAP_NATIVE_ONLY');
   const { NativePurchases } = await getPlugin();
-  await NativePurchases.restorePurchases();
-  const { purchases } = await NativePurchases.getPurchases({ appAccountToken: userId });
-  for (const tx of purchases || []) {
-    if (tx.jwsRepresentation || tx.purchaseToken) await verifyAndFinish(tx).catch(() => null);
+  // Etapas separadas: se algo falhar, a mensagem diz em qual etapa foi.
+  try { await NativePurchases.restorePurchases(); }
+  catch (e) { throw new AppError('IAP_RESTORE', `Falha ao consultar a loja (restaurar): ${e?.message || e}`); }
+  let purchases = [];
+  try { ({ purchases = [] } = await NativePurchases.getPurchases({})); }
+  catch (e) { throw new AppError('IAP_RESTORE', `Falha ao listar compras: ${e?.message || e}`); }
+  let lastError = null;
+  for (const tx of purchases) {
+    if (!tx.jwsRepresentation && !tx.purchaseToken) continue;
+    try { await verifyAndFinish(tx); } catch (e) { lastError = e; }
   }
-  return api.myStatus();
+  const status = await api.myStatus();
+  if (!status?.is_pro && lastError) throw lastError;
+  if (!status?.is_pro && !purchases.length) throw new AppError('IAP_NOTHING', 'Nenhuma compra encontrada neste Apple ID.');
+  return status;
 }
 
 // Renovações e compras pendentes que chegam com o app aberto

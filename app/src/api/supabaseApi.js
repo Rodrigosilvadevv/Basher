@@ -80,11 +80,16 @@ async function server(path, body) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}` },
     body: JSON.stringify(body || {}),
-  }).catch(() => {
-    throw new AppError('NETWORK');
+  }).catch((e) => {
+    throw new AppError('NETWORK', `Sem conexão com o servidor (${env.API_URL || 'endereço não configurado'}): ${e?.message || e}`);
   });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw toAppError(json.error || `HTTP ${res.status}`);
+  const json = await res.json().catch(() => null);
+  if (!json) throw new AppError('SERVER', `Resposta inválida do servidor (${env.API_URL || 'endereço não configurado'}, HTTP ${res.status}).`);
+  if (!res.ok) {
+    const known = toAppError(json.error || '');
+    if (known.code !== 'UNKNOWN') throw known;
+    throw new AppError('SERVER', `Servidor recusou: ${json.error || 'HTTP ' + res.status}`);
+  }
   return json;
 }
 
