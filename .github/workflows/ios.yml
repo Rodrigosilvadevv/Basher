@@ -40,8 +40,14 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          VITE_IAP_SERVER: ${{ secrets.VITE_IAP_SERVER }}
           VITE_MAP_TILES: ${{ secrets.VITE_MAP_TILES }}
+          VITE_API_URL: https://basher-api.onrender.com
+          VITE_APP_URL: https://basher-s4uq.onrender.com
+          VITE_DEMO: "false"
+          VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
+          VITE_TURN_URLS: ${{ secrets.VITE_TURN_URLS }}
+          VITE_TURN_USERNAME: ${{ secrets.VITE_TURN_USERNAME }}
+          VITE_TURN_CREDENTIAL: ${{ secrets.VITE_TURN_CREDENTIAL }}
         run: npm run build
 
       # ── Capacitor sync ───────────────────────────────────────────────────
