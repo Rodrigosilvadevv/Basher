@@ -16,7 +16,7 @@ const GoogleIcon = () => (
 
 export default function Login() {
   const [busy, setBusy] = useState(null);
-  const [mode, setMode] = useState(null); // null | 'signin' | 'signup'
+  const [mode, setMode] = useState(null); // / null | 'signin' | 'signup'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
