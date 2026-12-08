@@ -16,20 +16,20 @@ export const PRODUCTS = {
     fallbackTrial: null,
   },
   album_pack: {
-    id: 'br.com.basher.app.albums10',
+    id: 'br.com.basher.app.albums_10', // ID exato do App Store Connect
     kind: 'album_pack',
     type: 'inapp',
     consumable: true,
     title: '+10 envios de álbum',
-    fallbackPrice: 'R$ 2,99',
+    fallbackPrice: 'R$ 2,90',
   },
   group: {
-    id: 'br.com.basher.app.group',
+    id: 'br.com.basher.app.group_1', // ID exato do App Store Connect
     kind: 'group',
     type: 'inapp',
     consumable: true,
     title: 'Criar 1 grupo',
-    fallbackPrice: 'R$ 1,99',
+    fallbackPrice: 'R$ 1,90',
   },
 };
 

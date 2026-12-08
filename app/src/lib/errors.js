@@ -18,7 +18,7 @@ const MESSAGES = {
   CALLS_DISABLED: 'Essa pessoa não está recebendo ligações nesta conversa.',
   ALBUM_QUOTA_EXCEEDED: 'Você usou seus 20 envios de álbum deste mês.',
   ALBUM_REQUEST_NOT_ALLOWED: 'Vocês precisam ter conversado ou estar por perto para pedir o álbum.',
-  GROUP_CREDIT_REQUIRED: 'Criar um grupo custa R$ 1,99 (ou é grátis no Pro).',
+  GROUP_CREDIT_REQUIRED: 'Criar um grupo é uma compra avulsa (ou é grátis no Pro).',
   BLOCKED: 'Não é possível interagir com este perfil.',
   NOT_FOUND: 'Não encontrado.',
   FORBIDDEN: 'Você não tem permissão para isso.',

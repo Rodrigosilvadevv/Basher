@@ -5,7 +5,8 @@ import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
 import { expiresLabel, timeAgo } from '../lib/format';
-import { buy } from '../services/purchases';
+import { buy, loadPrices } from '../services/purchases';
+import { PRODUCTS } from '../config/plans';
 import TopBar from '../components/TopBar';
 import Sheet from '../components/Sheet';
 import FilePick from '../components/FilePick';
@@ -18,6 +19,8 @@ function Quota() {
   const me = useApp((s) => s.me);
   const nav = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [price, setPrice] = useState(PRODUCTS.album_pack.fallbackPrice);
+  useEffect(() => { loadPrices().then((p) => p?.album_pack && setPrice(p.album_pack)).catch(() => {}); }, []);
   if (!status) return null;
   if (status.is_pro) {
     return <div className="quota card row"><Crown size={18} color="#c4a6ff" /><span className="grow">Envios de álbum ilimitados no Pro</span></div>;
@@ -30,7 +33,8 @@ function Quota() {
       setStatus(await buy('album_pack', me.id));
       toast('+10 envios liberados', 'success');
     } catch (e) {
-      toast(errorMessage(e), 'error');
+      if (e?.code === 'IAP_CANCELLED') return;
+      toast(!e?.code || e.code === 'UNKNOWN' ? `Erro na compra: ${String(e?.message || e).slice(0, 160)}` : errorMessage(e), 'error');
     } finally {
       setBusy(false);
     }
@@ -41,7 +45,7 @@ function Quota() {
       <div className="progress" style={{ margin: '10px 0' }}><i style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} /></div>
       <div className="row">
         <span className="tiny muted grow">{status.album_credits > 0 ? `+${status.album_credits} envios extras` : 'Renova todo dia 1º'}</span>
-        <button className="btn btn-glass btn-sm" onClick={pack} disabled={busy}>+10 por R$ 2,99</button>
+        <button className="btn btn-glass btn-sm" onClick={pack} disabled={busy}>+10 por {price}</button>
         <button className="btn btn-ghost btn-sm" onClick={() => nav('/pro?motivo=albuns')}><Crown size={14} /> ∞</button>
       </div>
     </div>

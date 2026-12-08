@@ -6,6 +6,7 @@ import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
 import { formatDistance } from '../lib/format';
 import { buy, loadPrices } from '../services/purchases';
+import { PRODUCTS } from '../config/plans';
 import TopBar from '../components/TopBar';
 import Avatar from '../components/Avatar';
 
@@ -20,7 +21,7 @@ export default function NewGroup() {
   const [sel, setSel] = useState([]);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
-  const [price, setPrice] = useState('R$ 1,99');
+  const [price, setPrice] = useState(PRODUCTS.group.fallbackPrice);
 
   useEffect(() => {
     (async () => {

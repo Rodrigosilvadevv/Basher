@@ -20,6 +20,8 @@ export const PRODUCT_KIND = {
   'br.com.basher.app.pro.yearly': 'pro',
   'br.com.basher.app.albums10': 'album_pack',
   'br.com.basher.app.group': 'group',
+  'br.com.basher.app.albums_10': 'album_pack', // IDs reais do App Store Connect
+  'br.com.basher.app.group_1': 'group',
 };
 
 for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']) {
