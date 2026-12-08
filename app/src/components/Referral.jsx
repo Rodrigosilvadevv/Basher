@@ -3,6 +3,11 @@ import { Gift, Copy, Crown, Ticket } from 'lucide-react';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
+import { Capacitor } from '@capacitor/core';
+
+// No iPhone a Apple (regra 3.1.1) não permite liberar o Pro digitando códigos próprios no app,
+// então o campo de código e o ID numérico dos usuários comuns ficam escondidos no iOS.
+const IOS = Capacitor.getPlatform() === 'ios';
 
 // Seu ID Pro: número de 7 dígitos (não é link). Quem cria conta nova pode digitar em até 2 dias e ganha 1 mês de Pro.
 export function MyReferral() {
@@ -17,7 +22,7 @@ export function MyReferral() {
       else api.myReferralCode().then(setCode).catch(() => {});
     }).catch(() => api.myReferralCode().then(setCode).catch(() => {}));
   }, [status?.is_pro]);
-  if (!status?.is_pro || affiliate || !code) return null;
+  if (IOS || !status?.is_pro || affiliate || !code) return null;
   const copy = () => navigator.clipboard?.writeText(code).then(() => toast('ID copiado', 'success')).catch(() => toast(code));
   return (
     <div className="ref-card">
@@ -36,7 +41,7 @@ export function RedeemReferral({ compact = false }) {
   const setStatus = useApp((s) => s.setStatus);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  if (!status?.can_redeem_referral) return null;
+  if (IOS || !status?.can_redeem_referral) return null;
   const left = status.referral_deadline ? Math.max(0, Math.ceil((new Date(status.referral_deadline) - Date.now()) / 3600000)) : null;
   const redeem = async () => {
     setBusy(true);
