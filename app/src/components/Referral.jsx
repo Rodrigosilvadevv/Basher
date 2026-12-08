@@ -8,10 +8,16 @@ import { errorMessage } from '../lib/errors';
 export function MyReferral() {
   const status = useApp((s) => s.status);
   const [code, setCode] = useState(null);
+  const [affiliate, setAffiliate] = useState(false);
   useEffect(() => {
-    if (status?.is_pro) api.myReferralCode().then(setCode).catch(() => {});
+    if (!status?.is_pro) return;
+    // afiliadas divulgam só o código com nome (ex.: ANA30), então o ID numérico fica escondido
+    api.myPromoter?.().then((p) => {
+      if (p) setAffiliate(true);
+      else api.myReferralCode().then(setCode).catch(() => {});
+    }).catch(() => api.myReferralCode().then(setCode).catch(() => {}));
   }, [status?.is_pro]);
-  if (!status?.is_pro || !code) return null;
+  if (!status?.is_pro || affiliate || !code) return null;
   const copy = () => navigator.clipboard?.writeText(code).then(() => toast('ID copiado', 'success')).catch(() => toast(code));
   return (
     <div className="ref-card">
@@ -64,6 +70,8 @@ export function RedeemReferral({ compact = false }) {
 
 // Painel da afiliada: aparece só para contas ligadas a um código de promotora.
 const BONUS = 8; // R$ por assinatura trazida (pago 1x por pessoa)
+const GOAL = 100; // meta de assinantes
+const GOAL_BONUS = 300; // R$ extra ao bater a meta
 const brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export function AffiliatePanel() {
@@ -83,6 +91,20 @@ export function AffiliatePanel() {
         <button className="btn btn-glass btn-sm" onClick={copy}><Copy size={15} /> Copiar</button>
       </div>
       <small className="muted">Quem criar conta e usar seu código em até 2 dias ganha 1 mês de Pro.</small>
+      <div className="card" style={{ padding: 12 }}>
+        <div className="row" style={{ marginBottom: 6 }}>
+          <b className="grow">Meta: {GOAL} assinantes</b>
+          <small className="faint">{Math.min(p.total_paid, GOAL)}/{GOAL}</small>
+        </div>
+        <div style={{ height: 8, borderRadius: 8, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+          <div style={{ width: `${Math.min(100, (p.total_paid / GOAL) * 100)}%`, height: '100%', background: 'linear-gradient(90deg,#8b5cf6,#c084fc)' }} />
+        </div>
+        <small className="muted" style={{ display: 'block', marginTop: 6 }}>
+          {p.total_paid >= GOAL
+            ? `Meta batida! Você ganhou o bônus de ${brl(GOAL_BONUS)}. 🎉`
+            : `Faltam ${GOAL - p.total_paid} assinantes para ganhar ${brl(GOAL_BONUS)} de bônus.`}
+        </small>
+      </div>
       <div className="list">
         {(p.months || []).map((m) => (
           <div key={m.month} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
