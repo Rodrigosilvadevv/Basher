@@ -179,12 +179,15 @@ export default function Onboarding({ onFinished }) {
             <span className="box">{sensitive && <Check size={14} strokeWidth={3} />}</span>
             <span>Autorizo o tratamento de dados sensíveis (orientação sexual e, se eu informar, saúde) para o funcionamento do app, conforme a LGPD. Posso revogar quando quiser.</span>
           </button>
-          <div className="card" style={{ padding: 14 }}>
-            <b className="small">Tem um ID Pro de alguém? <span className="faint">(opcional)</span></b>
-            <p className="tiny faint" style={{ margin: '4px 0 8px' }}>Ganhe 1 mês de Pro. Dá para usar também depois, por até 2 dias.</p>
-            <input className="input num" inputMode="numeric" maxLength={7} placeholder="0000000" value={refCode}
-              onChange={(e) => setRefCode(e.target.value.replace(/\D/g, '').slice(0, 7))} />
-          </div>
+          {/* No iPhone a Apple não permite liberar o Pro com códigos próprios (regra 3.1.1) */}
+          {Capacitor.getPlatform() !== 'ios' && (
+            <div className="card" style={{ padding: 14 }}>
+              <b className="small">Tem um código ou ID Pro? <span className="faint">(opcional)</span></b>
+              <p className="tiny faint" style={{ margin: '4px 0 8px' }}>Ganhe 1 mês de Pro. Dá para usar também depois, por até 2 dias.</p>
+              <input className="input" autoCapitalize="characters" autoCorrect="off" maxLength={20} placeholder="ANA30 ou 0000000" value={refCode}
+                onChange={(e) => setRefCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20))} />
+            </div>
+          )}
           <div className="age-card card">
             <ShieldCheck size={22} color="#c4a6ff" />
             <p className="small muted">{ANDROID
@@ -209,9 +212,9 @@ export default function Onboarding({ onFinished }) {
         }
         await api.recordAgeSignal(sig.lower, sig.source);
         await api.completeOnboarding();
-        if (refCode.length === 7) {
+        if (Capacitor.getPlatform() !== 'ios' && refCode.length >= 3) {
           await api.redeemReferral(refCode)
-            .then(() => toast('ID aceito: 1 mês de Pro liberado 👑', 'success'))
+            .then(() => toast('Código aceito: 1 mês de Pro liberado 👑', 'success'))
             .catch((e) => toast(errorMessage(e), 'error'));
         }
         await refresh();
