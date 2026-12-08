@@ -109,3 +109,5 @@ export default function NewGroup() {
     </div>
   );
 }
+
+// build: 2026-12-08 19h30 (força novo build no TestFlight)
