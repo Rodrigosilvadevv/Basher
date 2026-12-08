@@ -151,6 +151,24 @@ export async function restore(userId) {
   return status;
 }
 
+// Código de oferta da Apple (ex.: VERDANT1): resgatado na própria App Store, que é o caminho que a Apple permite.
+export const APPLE_APP_ID = '6839867792';
+export const offerRedeemUrl = (code = '') =>
+  `https://apps.apple.com/redeem?ctx=offercodes&id=${APPLE_APP_ID}${code ? `&code=${encodeURIComponent(code)}` : ''}`;
+
+// Sincroniza em silêncio as compras do Apple ID (ex.: assinatura feita com código de oferta fora do app).
+export async function syncPurchases() {
+  if (env.DEMO || !native()) return null;
+  try {
+    const { NativePurchases } = await getPlugin();
+    const { purchases = [] } = await NativePurchases.getPurchases({});
+    for (const tx of purchases) {
+      if (tx.jwsRepresentation || tx.purchaseToken) await verifyAndFinish(tx).catch(() => null);
+    }
+    return purchases.length ? await api.myStatus() : null;
+  } catch { return null; }
+}
+
 // Renovações e compras pendentes que chegam com o app aberto
 export async function listenTransactions(onStatus) {
   if (env.DEMO || !native()) return () => {};

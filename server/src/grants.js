@@ -74,6 +74,14 @@ export async function applyTransaction(tx, { userId: hint, environment, reason =
       p_product: tx.productId, p_original_tx: row.original_transaction_id, p_force: force,
     });
     if (error) throw error;
+    // Assinatura feita com código de oferta da Apple (offerType 3): liga a pessoa à promotora do código.
+    // No App Store Connect, o nome de referência da oferta deve ser igual ao código (ex.: VERDANT1).
+    const offerCode = tx.offerType === 3 ? (tx.offerIdentifier || tx.offerCode) : null;
+    if (isNew && offerCode) {
+      const { error: e2 } = await admin.rpc('attach_offer_code', { p_user: userId, p_code: String(offerCode) });
+      if (e2) console.warn('[iap] código de oferta não ligado:', offerCode, e2.message);
+      else console.log('[iap] código de oferta', offerCode, 'ligado a', userId);
+    }
   } else if (newlyRevoked && !isNew) {
     // reembolso de consumível: retira o crédito (sem ficar negativo)
     const { error } = await admin.rpc('grant_entitlement', { p_user: userId, p_kind: kind, p_qty: -(row.quantity || 1) });

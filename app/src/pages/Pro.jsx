@@ -7,7 +7,7 @@ import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
 import { env } from '../lib/env';
 import { PRODUCTS, PRO_FEATURES, LIMITS } from '../config/plans';
-import { buy, restore, loadOffers, openExternal, manageSubscriptionsUrl, storeName, isAndroid } from '../services/purchases';
+import { buy, restore, loadOffers, openExternal, manageSubscriptionsUrl, storeName, isAndroid, offerRedeemUrl } from '../services/purchases';
 import TopBar from '../components/TopBar';
 import { MyReferral, RedeemReferral, AffiliatePanel } from '../components/Referral';
 import { tap } from '../lib/haptics';
@@ -202,6 +202,11 @@ export default function Pro() {
           <button className="btn btn-ghost btn-block" style={{ marginTop: 18 }} onClick={doRestore} disabled={!!busy}>
             {busy === 'restore' ? <span className="spinner" /> : 'Restaurar compras'}
           </button>
+          {!isAndroid() && !env.DEMO && (
+            <button className="btn btn-ghost btn-block" onClick={() => openExternal(offerRedeemUrl())} disabled={!!busy}>
+              Resgatar código de oferta da App Store
+            </button>
+          )}
           {env.DEMO && <p className="faint tiny" style={{ textAlign: 'center' }}>Demonstração: as compras são simuladas.</p>}
         </div>
       </div>

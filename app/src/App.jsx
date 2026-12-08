@@ -5,7 +5,7 @@ import { api } from './api';
 import { env, DEFAULT_COORDS } from './lib/env';
 import { useApp, toast } from './store/useApp';
 import { getPosition } from './services/location';
-import { listenTransactions } from './services/purchases';
+import { listenTransactions, syncPurchases } from './services/purchases';
 import { registerWebPush, registerAPNs } from './services/notifications';
 import Aurora from './components/Aurora';
 import Logo from './components/Logo';
@@ -278,7 +278,11 @@ function Gate() {
     }
     if (!uid) return;
     api.getMe()
-      .then((m) => { setMe(m); setStatus(m.status); })
+      .then((m) => {
+        setMe(m); setStatus(m.status);
+        // pega assinaturas feitas fora do app (ex.: código de oferta resgatado na App Store)
+        syncPurchases().then((s) => s && setStatus(s));
+      })
       .catch((e) => {
         if (e.code === 'AUTH_REQUIRED') api.auth.signOut();
         else toast('Sem conexão: mostrando dados salvos.', 'info');

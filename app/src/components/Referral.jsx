@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
 import { Capacitor } from '@capacitor/core';
+import { offerRedeemUrl } from '../services/purchases';
 
 // No iPhone a Apple (regra 3.1.1) não permite liberar o Pro digitando códigos próprios no app,
 // então o campo de código e o ID numérico dos usuários comuns ficam escondidos no iOS.
@@ -73,7 +74,7 @@ export function RedeemReferral({ compact = false }) {
   );
 }
 
-// Painel da afiliada: aparece só para contas ligadas a um código de promotora.
+// Painel da embaixadora: aparece só para contas ligadas a um código de promotora.
 const BONUS = 8; // R$ por assinatura trazida (pago 1x por pessoa)
 const GOAL = 100; // meta de assinantes
 const GOAL_BONUS = 300; // R$ extra ao bater a meta
@@ -90,12 +91,16 @@ export function AffiliatePanel() {
       <div className="row">
         <Ticket size={20} color="#c4a6ff" />
         <div className="grow">
-          <small className="faint">Seu código de afiliada{!p.active && ' (pausado)'}</small>
+          <small className="faint">Seu código de embaixadora{!p.active && ' (pausado)'}</small>
           <div className="ref-code">{p.code}</div>
         </div>
         <button className="btn btn-glass btn-sm" onClick={copy}><Copy size={15} /> Copiar</button>
       </div>
-      <small className="muted">Quem criar conta e usar seu código em até 2 dias ganha 1 mês de Pro.</small>
+      <small className="muted">Quem usar seu código ganha 1 mês de Pro: no iPhone, pelo link abaixo (resgate na App Store); no Android, digitando o código no app ao criar a conta.</small>
+      <button className="btn btn-glass btn-sm" onClick={() => {
+        const url = offerRedeemUrl(p.code);
+        navigator.clipboard?.writeText(url).then(() => toast('Link para iPhone copiado', 'success')).catch(() => toast(url));
+      }}><Copy size={15} /> Copiar link para iPhone</button>
       <div className="card" style={{ padding: 12 }}>
         <div className="row" style={{ marginBottom: 6 }}>
           <b className="grow">Meta: {GOAL} assinantes</b>
