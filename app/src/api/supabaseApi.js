@@ -568,6 +568,9 @@ export const api = {
     return r;
   },
   async adminSupportClose(id) { unwrap(await supabase.rpc('admin_support_close', { p_ticket: id })); },
+  async adminPromoterReport(from, to) { return unwrap(await supabase.rpc('admin_promoter_report', { p_from: from, p_to: to })) || []; },
+  async adminPromoterSave(code, name, active = true, email = null) { return unwrap(await supabase.rpc('admin_promoter_save', { p_code: code, p_name: name, p_active: active, p_email: email })); },
+  async myPromoter() { const { data, error } = await supabase.rpc('my_promoter'); return error ? null : data; },
   async adminRemovePhoto(photoId) { unwrap(await supabase.rpc('admin_remove_photo', { p_photo: photoId })); },
 
   // ---------------- Indicação Pro ----------------

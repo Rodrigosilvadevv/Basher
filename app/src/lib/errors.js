@@ -3,6 +3,7 @@ const MESSAGES = {
   UNDERAGE: 'O Basher é exclusivo para maiores de 18 anos.',
   BIRTHDATE_LOCKED: 'Sua data de nascimento já foi verificada e não pode ser alterada.',
   BIRTHDATE_REQUIRED: 'Informe sua data de nascimento.',
+  USER_NOT_FOUND: 'Nenhuma conta com esse e-mail. A pessoa precisa criar a conta no app primeiro.',
   NAME_REQUIRED: 'Escolha um nome para o perfil.',
   CONSENT_REQUIRED: 'Aceite os termos para continuar.',
   AGE_VERIFICATION_REQUIRED: 'Precisamos confirmar que você tem 18 anos ou mais.',
@@ -11,7 +12,7 @@ const MESSAGES = {
   VIDEO_LIMIT: 'Limite de vídeos neste álbum (1 no grátis, 3 no Pro).',
   REFERRAL_USED: 'Esta conta já usou um ID de indicação.',
   REFERRAL_EXPIRED: 'O prazo para usar um ID (2 dias após criar a conta) acabou.',
-  REFERRAL_INVALID: 'ID não encontrado ou o dono não é mais Pro.',
+  REFERRAL_INVALID: 'Código ou ID não encontrado.',
   REFERRAL_SELF: 'Você não pode usar o seu próprio ID.',
   CALL_NEEDS_CHAT: 'Vocês precisam trocar mensagens antes de ligar.',
   CALLS_DISABLED: 'Essa pessoa não está recebendo ligações nesta conversa.',
@@ -34,6 +35,8 @@ const MESSAGES = {
   INVALID_EMAIL: 'Informe um e-mail válido.',
   EMAIL_NOT_CONFIRMED: 'Não foi possível entrar agora. Tente de novo em instantes ou fale com o suporte.',
   ACCOUNT_MISMATCH: 'Esta assinatura foi feita em outra conta do Basher. Entre na conta que assinou e toque em Restaurar compras.',
+  CODE_INVALID: 'Código inválido: use de 3 a 20 letras e números, com pelo menos uma letra.',
+  NAME_REQUIRED: 'Informe o nome.',
   RATE_LIMIT: 'Muitas tentativas. Aguarde um pouco e tente de novo.',
 };
 

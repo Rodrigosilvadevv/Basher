@@ -152,7 +152,10 @@ export default function Admin() {
           <button className={section === 'reports' ? 'on' : ''} onClick={() => setSection('reports')}>🚩 Denúncias {stats?.open_reports ? `(${stats.open_reports})` : ''}</button>
           <button className={section === 'support' ? 'on' : ''} onClick={() => setSection('support')}>🛟 Suporte {stats?.support_unread ? `(${stats.support_unread} nova${stats.support_unread > 1 ? 's' : ''})` : ''}</button>
           <button className={section === 'verif' ? 'on' : ''} onClick={() => setSection('verif')}>✅ Verificações {stats?.verif_pending ? `(${stats.verif_pending})` : ''}</button>
+          <button className={section === 'promo' ? 'on' : ''} onClick={() => setSection('promo')}>🎟️ Promotoras</button>
         </div>
+
+        {section === 'promo' && <Promoters />}
 
         {section === 'verif' && (
           <>
@@ -365,5 +368,70 @@ export default function Admin() {
         </div>
       )}
     </div>
+  );
+}
+
+// Códigos de promotoras: cria o código e mostra quantas pessoas cada uma trouxe e quantas pagaram no mês.
+function Promoters() {
+  const now = new Date();
+  const [month, setMonth] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
+  const [rows, setRows] = useState([]);
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const range = () => {
+    const [y, m] = month.split('-').map(Number);
+    return [new Date(y, m - 1, 1).toISOString(), new Date(y, m, 1).toISOString()];
+  };
+  const load = useCallback(async () => {
+    try { const [a, b] = range(); setRows(await api.adminPromoterReport(a, b)); }
+    catch (e) { toast(errorMessage(e), 'error'); }
+  }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [load]);
+  const save = async () => {
+    setBusy(true);
+    try { await api.adminPromoterSave(code, name, true, email.trim() || null); setCode(''); setName(''); setEmail(''); toast('Código salvo', 'success'); load(); }
+    catch (e) { toast(errorMessage(e), 'error'); }
+    finally { setBusy(false); }
+  };
+  const toggle = async (r) => {
+    try { await api.adminPromoterSave(r.code, r.name, !r.active, null); load(); }
+    catch (e) { toast(errorMessage(e), 'error'); }
+  };
+  const tot = rows.reduce((a, r) => ({ i: a.i + r.indicados, p: a.p + r.pagaram }), { i: 0, p: 0 });
+  return (
+    <>
+      <div className="card" style={{ padding: 14, marginBottom: 12 }}>
+        <b>Novo código</b>
+        <div className="row" style={{ gap: 8, marginTop: 8 }}>
+          <input className="input grow" placeholder="ANA30" autoCapitalize="characters" value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20))} />
+          <input className="input grow" placeholder="Nome da promotora" value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="row" style={{ gap: 8, marginTop: 8 }}>
+          <input className="input grow" type="email" autoCapitalize="none" placeholder="E-mail da conta dela no app (opcional)" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button className="btn btn-primary" disabled={busy || code.length < 3 || !name.trim()} onClick={save}>Salvar</button>
+        </div>
+        <small className="faint">Com o e-mail, a conta dela vira afiliada: ganha Pro e vê o próprio painel. Para trocar o código dela, crie o novo com o mesmo e-mail e pause o antigo. Quem usar o código nos 2 primeiros dias da conta ganha 30 dias de Pro.</small>
+      </div>
+      <div className="row" style={{ gap: 8, marginBottom: 10 }}>
+        <span className="grow faint small">Mês</span>
+        <input className="input" type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ maxWidth: 180 }} />
+      </div>
+      <p className="small" style={{ marginBottom: 10 }}>Total no mês: <b>{tot.i}</b> contas criadas · <b>{tot.p}</b> assinaram · a pagar <b>{(tot.p * 8).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></p>
+      {!rows.length && <p className="faint small" style={{ padding: 16, textAlign: 'center' }}>Nenhum código criado ainda.</p>}
+      <div className="list">
+        {rows.map((r) => (
+          <div key={r.code} className="list-item">
+            <span className="txt">
+              <b>{r.code}</b> · {r.name} {!r.active && <span className="faint">· pausado</span>}{r.email && <small className="faint">{r.email}</small>}
+              <small>{r.indicados} contas criadas · <b>{r.pagaram} assinaram</b> no mês · pagar <b>{(r.pagaram * 8).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b> · {r.total} no total</small>
+            </span>
+            <button className="btn btn-ghost btn-sm" onClick={() => toggle(r)}>{r.active ? 'Pausar' : 'Ativar'}</button>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

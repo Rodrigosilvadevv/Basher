@@ -9,7 +9,7 @@ import { env } from '../lib/env';
 import { PRODUCTS, PRO_FEATURES, LIMITS } from '../config/plans';
 import { buy, restore, loadOffers, openExternal, manageSubscriptionsUrl, storeName, isAndroid } from '../services/purchases';
 import TopBar from '../components/TopBar';
-import { MyReferral, RedeemReferral } from '../components/Referral';
+import { MyReferral, RedeemReferral, AffiliatePanel } from '../components/Referral';
 import { tap } from '../lib/haptics';
 
 const REASONS = {
@@ -168,6 +168,7 @@ export default function Pro() {
               </p>
             </>
           )}
+          <div style={{ margin: '18px 0' }}><AffiliatePanel /></div>
           <div style={{ margin: '18px 0' }}><MyReferral /></div>
           <div style={{ margin: '18px 0' }}><RedeemReferral /></div>
           {pro && !env.DEMO && status?.pro_source !== 'referral' && <a className="btn btn-glass btn-block" href={manageSubscriptionsUrl} target="_blank" rel="noreferrer">Gerenciar assinatura</a>}

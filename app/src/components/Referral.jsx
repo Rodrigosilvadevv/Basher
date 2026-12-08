@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Gift, Copy, Crown } from 'lucide-react';
+import { Gift, Copy, Crown, Ticket } from 'lucide-react';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
@@ -47,17 +47,57 @@ export function RedeemReferral({ compact = false }) {
     <div className={compact ? '' : 'card'} style={compact ? undefined : { padding: 16 }}>
       <div className="row" style={{ marginBottom: 10 }}>
         <Gift size={20} color="#c4a6ff" />
-        <b className="grow">Tem um ID Pro de alguém?</b>
+        <b className="grow">Tem um código ou ID Pro?</b>
         {left != null && <small className="faint">{left}h restantes</small>}
       </div>
-      <p className="small muted" style={{ marginBottom: 10 }}>Digite o número e ganhe 1 mês de Pro grátis. Vale uma vez, só nos 2 primeiros dias da conta.</p>
+      <p className="small muted" style={{ marginBottom: 10 }}>Digite o código (ex.: ANA30) ou o ID de alguém e ganhe 1 mês de Pro grátis. Vale uma vez, só nos 2 primeiros dias da conta.</p>
       <div className="row">
-        <input className="input grow num" inputMode="numeric" maxLength={7} placeholder="0000000" value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 7))} />
-        <button className="btn btn-primary" disabled={code.length !== 7 || busy} onClick={redeem}>
+        <input className="input grow" autoCapitalize="characters" autoCorrect="off" maxLength={20} placeholder="ANA30 ou 0000000" value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20))} />
+        <button className="btn btn-primary" disabled={code.length < 3 || busy} onClick={redeem}>
           {busy ? <span className="spinner" /> : <><Crown size={16} /> Usar</>}
         </button>
       </div>
+    </div>
+  );
+}
+
+// Painel da afiliada: aparece só para contas ligadas a um código de promotora.
+const BONUS = 8; // R$ por assinatura trazida (pago 1x por pessoa)
+const brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+export function AffiliatePanel() {
+  const [p, setP] = useState(null);
+  useEffect(() => { api.myPromoter?.().then(setP).catch(() => {}); }, []);
+  if (!p) return null;
+  const copy = () => navigator.clipboard?.writeText(p.code).then(() => toast('Código copiado', 'success')).catch(() => toast(p.code));
+  const label = (m) => { const [y, mm] = m.split('-'); return `${MONTHS[Number(mm) - 1]}/${y.slice(2)}`; };
+  return (
+    <div className="ref-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+      <div className="row">
+        <Ticket size={20} color="#c4a6ff" />
+        <div className="grow">
+          <small className="faint">Seu código de afiliada{!p.active && ' (pausado)'}</small>
+          <div className="ref-code">{p.code}</div>
+        </div>
+        <button className="btn btn-glass btn-sm" onClick={copy}><Copy size={15} /> Copiar</button>
+      </div>
+      <small className="muted">Quem criar conta e usar seu código em até 2 dias ganha 1 mês de Pro.</small>
+      <div className="list">
+        {(p.months || []).map((m) => (
+          <div key={m.month} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+            <div className="row">
+              <span className="txt grow"><b>{label(m.month)}</b><small>{m.indicados} contas criadas com seu código · {m.pagaram} assinaram</small></span>
+              <b>{brl(m.pagaram * BONUS)}</b>
+            </div>
+            {(m.pagos || []).map((x, i) => (
+              <small key={i} className="muted">{x.nome} assinou em {new Date(x.pagou_em).toLocaleDateString('pt-BR')} · {brl(BONUS)}</small>
+            ))}
+          </div>
+        ))}
+      </div>
+      <small className="faint">Você recebe {brl(BONUS)} por pessoa que assinar. O pagamento é feito uma vez por mês, referente às assinaturas do mês anterior.</small>
+      <small className="faint">Total: {p.total} indicados · {p.total_paid} pagaram</small>
     </div>
   );
 }
