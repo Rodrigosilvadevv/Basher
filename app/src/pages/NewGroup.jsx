@@ -53,7 +53,10 @@ export default function NewGroup() {
       toast('Grupo criado 🎉', 'success');
       nav(`/chat/${id}`, { replace: true });
     } catch (e) {
-      toast(errorMessage(e), 'error');
+      if (e?.code === 'IAP_CANCELLED') return;
+      // mostra o motivo real (loja, servidor ou criação do grupo) para facilitar o diagnóstico
+      const raw = String(e?.message || e || '');
+      toast(!e?.code || e.code === 'UNKNOWN' ? `Erro ao criar o grupo: ${raw.slice(0, 160)}` : errorMessage(e), 'error');
     } finally {
       setBusy(false);
     }
