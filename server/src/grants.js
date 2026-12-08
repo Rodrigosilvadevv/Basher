@@ -24,9 +24,12 @@ export async function applyTransaction(tx, { userId: hint, environment, reason =
   if (tx.store !== 'google' && tx.bundleId !== cfg.APPLE_BUNDLE_ID) throw new Error('BUNDLE_MISMATCH');
   const kind = PRODUCT_KIND[tx.productId];
   if (!kind) throw new Error(`UNKNOWN_PRODUCT ${tx.productId}`);
-  const userId = await resolveUser(tx, hint);
+  // Quem está logado e enviou a compra é o dono. Se a assinatura foi feita
+  // em outra conta do Basher (mesmo Apple ID), ela é TRANSFERIDA para a conta
+  // atual e sai da anterior — assim o Pro nunca vale em duas contas ao mesmo tempo.
+  const userId = hint || (await resolveUser(tx, null));
   if (!userId) throw new Error('USER_NOT_FOUND');
-  if (hint && tx.appAccountToken && tx.appAccountToken.toLowerCase() !== hint) throw new Error('ACCOUNT_MISMATCH');
+  const transferred = !!(hint && tx.appAccountToken && tx.appAccountToken.toLowerCase() !== hint);
 
   const revoked = reason === 'revoke' || !!tx.revocationDate;
   const row = {
@@ -57,6 +60,13 @@ export async function applyTransaction(tx, { userId: hint, environment, reason =
   const newlyRevoked = revoked && (!existing || !existing.revoked_at);
 
   if (kind === 'pro') {
+    if (transferred && row.original_transaction_id) {
+      await admin.from('entitlements')
+        .update({ pro_until: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq('pro_original_transaction_id', row.original_transaction_id)
+        .neq('user_id', userId);
+      console.log('[iap] assinatura transferida para', userId);
+    }
     const until = revoked ? new Date().toISOString() : row.expires_at;
     const force = revoked || reason === 'expire';
     const { error } = await admin.rpc('grant_entitlement', {

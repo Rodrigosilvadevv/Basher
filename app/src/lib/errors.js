@@ -33,6 +33,7 @@ const MESSAGES = {
   WEAK_PASSWORD: 'Senha fraca. Use pelo menos 6 caracteres.',
   INVALID_EMAIL: 'Informe um e-mail válido.',
   EMAIL_NOT_CONFIRMED: 'Não foi possível entrar agora. Tente de novo em instantes ou fale com o suporte.',
+  ACCOUNT_MISMATCH: 'Esta assinatura foi feita em outra conta do Basher. Entre na conta que assinou e toque em Restaurar compras.',
   RATE_LIMIT: 'Muitas tentativas. Aguarde um pouco e tente de novo.',
 };
 
