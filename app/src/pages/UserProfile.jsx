@@ -112,6 +112,7 @@ export default function UserProfile() {
               <button className="story-pill" onClick={() => nav(`/stories/${p.id}`)}><CirclePlay size={15} /> Ver story</button>
             )}
             <h1>{p.display_name}{p.age ? <span className="age">{p.age}</span> : null}{p.verified && <BadgeCheck size={22} className="verified-badge" aria-label="Perfil verificado por selfie" />}</h1>
+            {p.ambassador && <span style={{ display: "inline-block", marginTop: 4, padding: "2px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: "rgba(139,92,246,0.25)", color: "#e9ddff" }}>⭐ Embaixador Basher</span>}
             <div className="row wrap-row">
               <span className={`badge ${p.online ? 'online' : 'glass'}`}>{p.online && <i className="dot-online" />}{lastSeen(p.last_active, p.online)}</span>
               {p.distance_m != null && <span className="badge glass"><MapPin />{formatDistance(p.distance_m)}</span>}

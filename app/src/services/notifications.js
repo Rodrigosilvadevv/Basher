@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '../lib/supabase.js';
+import { env } from '../lib/env.js';
 
 // ── APNs nativo (iOS) ─────────────────────────────────────────────────────────
 // O token do APNs é por APARELHO, não por usuário. Se o app troca de conta
@@ -19,6 +20,8 @@ export async function registerAPNs(userId) {
   if (!Capacitor.isNativePlatform()) return;
   currentUserId = userId;
   const platform = Capacitor.getPlatform() === 'android' ? 'android' : 'ios';
+  // Sem o Firebase configurado, PushNotifications.register() derruba o app no Android.
+  if (platform === 'android' && !env.ANDROID_PUSH) return;
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
     if (platform === 'android') {
@@ -51,7 +54,7 @@ export async function registerAPNs(userId) {
 
       PushNotifications.addListener('registrationError', (err) => {
         console.error('[push] ERRO registro:', err);
-        window.dispatchEvent(new CustomEvent('basher:toast', { detail: `Notificações: a Apple recusou o registro (${err?.error || err?.message || 'erro'})` }));
+        window.dispatchEvent(new CustomEvent('basher:toast', { detail: `Notificações: o registro do aparelho falhou (${err?.error || err?.message || 'erro'})` }));
       });
 
       // Abre a tela certa quando o usuário toca na notificação

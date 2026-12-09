@@ -7,6 +7,8 @@ export const env = {
   APP_URL: (import.meta.env.VITE_APP_URL || 'https://basher-s4uq.onrender.com').replace(/\/$/, ''),
   // Sem Supabase configurado o app roda sozinho com dados simulados.
   DEMO: import.meta.env.VITE_DEMO === 'true' || !url,
+  // Push no Android só liga depois de colocar android/app/google-services.json (Firebase); sem ele o app fecha ao registrar.
+  ANDROID_PUSH: import.meta.env.VITE_ANDROID_PUSH === 'true',
   ROUTER: import.meta.env.VITE_ROUTER || 'browser',
   DEEP_LINK: 'basher://auth/callback',
   MAP_TILES: import.meta.env.VITE_MAP_TILES || 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',

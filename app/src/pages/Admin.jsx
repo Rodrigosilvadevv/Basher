@@ -155,7 +155,7 @@ export default function Admin() {
           <button className={section === 'promo' ? 'on' : ''} onClick={() => setSection('promo')}>🎟️ Promotoras</button>
         </div>
 
-        {section === 'promo' && <Promoters />}
+        {section === 'promo' && <><Candidates /><Promoters /></>}
 
         {section === 'verif' && (
           <>
@@ -433,5 +433,45 @@ function Promoters() {
         ))}
       </div>
     </>
+  );
+}
+
+// Candidaturas a embaixador(a): aprovar cria o código e liga à conta da pessoa.
+function Candidates() {
+  const [rows, setRows] = useState([]);
+  const [codes, setCodes] = useState({});
+  const [busy, setBusy] = useState(null);
+  const load = useCallback(() => api.adminAmbassadorList('pending').then(setRows).catch((e) => toast(errorMessage(e), 'error')), []);
+  useEffect(() => { load(); }, [load]);
+  const review = async (r, approve) => {
+    const code = (codes[r.user_id] || '').trim();
+    if (approve && code.length < 3) return toast('Digite o código dela/dele (ex.: ANA30).', 'error');
+    setBusy(r.user_id);
+    try {
+      await api.adminAmbassadorReview(r.user_id, approve, approve ? code : null, null);
+      toast(approve ? `Aprovado: código ${code.toUpperCase()}` : 'Candidatura recusada', 'success');
+      load();
+    } catch (e) { toast(errorMessage(e), 'error'); }
+    finally { setBusy(null); }
+  };
+  if (!rows.length) return null;
+  return (
+    <div className="card" style={{ padding: 14, marginBottom: 12 }}>
+      <b>Candidaturas a embaixador(a) ({rows.length})</b>
+      {rows.map((r) => (
+        <div key={r.user_id} style={{ borderTop: '1px solid rgba(255,255,255,0.08)', marginTop: 10, paddingTop: 10 }}>
+          <div className="small"><b>{r.name || 'Sem nome'}</b> · {r.email} {r.verified ? '· ✅ verificado' : '· sem verificação'}</div>
+          {r.instagram && <div className="tiny muted">Rede: {r.instagram}</div>}
+          {r.contact && <div className="tiny muted">Contato: {r.contact}</div>}
+          <p className="small" style={{ whiteSpace: 'pre-wrap', margin: '6px 0' }}>{r.about}</p>
+          <div className="row" style={{ gap: 8 }}>
+            <input className="input grow" placeholder="Código (ex.: ANA30)" autoCapitalize="characters" value={codes[r.user_id] || ''}
+              onChange={(e) => setCodes({ ...codes, [r.user_id]: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20) })} />
+            <button className="btn btn-primary btn-sm" disabled={busy === r.user_id} onClick={() => review(r, true)}>Aprovar</button>
+            <button className="btn btn-ghost btn-sm" disabled={busy === r.user_id} onClick={() => review(r, false)}>Recusar</button>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

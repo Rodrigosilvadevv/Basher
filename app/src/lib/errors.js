@@ -4,6 +4,8 @@ const MESSAGES = {
   BIRTHDATE_LOCKED: 'Sua data de nascimento já foi verificada e não pode ser alterada.',
   BIRTHDATE_REQUIRED: 'Informe sua data de nascimento.',
   USER_NOT_FOUND: 'Nenhuma conta com esse e-mail. A pessoa precisa criar a conta no app primeiro.',
+  ABOUT_TOO_SHORT: 'Conte um pouco mais sobre você (pelo menos 20 caracteres).',
+  ALREADY_AMBASSADOR: 'Você já é embaixador(a) Basher.',
   NAME_REQUIRED: 'Escolha um nome para o perfil.',
   CONSENT_REQUIRED: 'Aceite os termos para continuar.',
   AGE_VERIFICATION_REQUIRED: 'Precisamos confirmar que você tem 18 anos ou mais.',

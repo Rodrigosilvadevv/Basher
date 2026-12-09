@@ -17,7 +17,7 @@ import PinLock from '../components/PinLock';
 import { SwitchRow } from '../components/Switch';
 import { useProGate } from '../components/Upsell';
 import { MyReferral, RedeemReferral } from '../components/Referral';
-import { CheckCheck } from 'lucide-react';
+import { CheckCheck, Star } from 'lucide-react';
 
 export default function Settings() {
   const nav = useNavigate();
@@ -150,6 +150,7 @@ export default function Settings() {
           <div className="section-title">Ajuda</div>
           <div className="list">
             <button className="list-item" onClick={() => nav('/suporte')}><LifeBuoy /><span className="txt">Fale com a equipe<small>Converse com a gente pelo app</small></span></button>
+            <button className="list-item" onClick={() => nav('/embaixador')}><Star /><span className="txt">Seja embaixador(a) Basher<small>Divulgue o app e ganhe por cada assinatura</small></span></button>
             {isAdmin && <button className="list-item" onClick={() => nav('/admin')}><ShieldCheck /><span className="txt">Painel de moderação<small>Denúncias e suporte</small></span></button>}
             <a className="list-item" href={env.TERMS_URL} target="_blank" rel="noreferrer"><FileText /><span className="txt">Termos de uso</span></a>
             <a className="list-item" href={env.PRIVACY_URL} target="_blank" rel="noreferrer"><FileText /><span className="txt">Política de privacidade</span></a>

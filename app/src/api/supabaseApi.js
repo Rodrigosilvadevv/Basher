@@ -98,7 +98,9 @@ async function withVerified(rows) {
   if (!rows?.length) return rows;
   const { data } = await supabase.rpc('verified_ids', { p_ids: rows.map((r) => r.id) });
   const set = new Set(data || []);
-  return rows.map((r) => ({ ...r, verified: set.has(r.id) }));
+  const { data: amb } = await supabase.rpc('ambassador_ids', { p_ids: rows.map((r) => r.id) });
+  const ambSet = new Set(amb || []);
+  return rows.map((r) => ({ ...r, verified: set.has(r.id), ambassador: ambSet.has(r.id) }));
 }
 
 async function uploadTo(bucket, path, file, opts) {
@@ -568,6 +570,10 @@ export const api = {
     return r;
   },
   async adminSupportClose(id) { unwrap(await supabase.rpc('admin_support_close', { p_ticket: id })); },
+  async ambassadorStatus() { return unwrap(await supabase.rpc('my_ambassador_status')); },
+  async ambassadorApply(instagram, contact, about) { return unwrap(await supabase.rpc('apply_ambassador', { p_instagram: instagram, p_contact: contact, p_about: about })); },
+  async adminAmbassadorList(status = 'pending') { return unwrap(await supabase.rpc('admin_ambassador_list', { p_status: status })) || []; },
+  async adminAmbassadorReview(userId, approve, code = null, note = null) { return unwrap(await supabase.rpc('admin_ambassador_review', { p_user: userId, p_approve: approve, p_code: code, p_note: note })); },
   async adminPromoterReport(from, to) { return unwrap(await supabase.rpc('admin_promoter_report', { p_from: from, p_to: to })) || []; },
   async adminPromoterSave(code, name, active = true, email = null) { return unwrap(await supabase.rpc('admin_promoter_save', { p_code: code, p_name: name, p_active: active, p_email: email })); },
   async myPromoter() { const { data, error } = await supabase.rpc('my_promoter'); return error ? null : data; },

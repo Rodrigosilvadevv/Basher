@@ -30,6 +30,7 @@ function ProfileCard({ p, vibe, index = 0 }) {
           {p.online && <i className="on" />}
           <b className="ellipsis">{p.display_name || 'Sem nome'}</b>
           {p.verified && <BadgeCheck size={14} className="verified-badge" aria-label="Verificado" />}
+          {p.ambassador && <span title="Embaixador Basher" aria-label="Embaixador Basher" style={{ marginLeft: 3 }}>⭐</span>}
           {p.age && <span>{p.age}</span>}
         </div>
         <div className="pcard-dist num">{dist || <><EyeOff size={11} /> oculto</>}</div>
