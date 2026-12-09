@@ -56,5 +56,6 @@ export function maxBirthdate() {
   return d.toISOString().slice(0, 10);
 }
 
-export const initials = (name = '') =>
-  name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('') || '?';
+// name pode vir null (ex.: conversa com alguém que ainda não preencheu o nome)
+export const initials = (name) =>
+  String(name || '').trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('') || '?';
