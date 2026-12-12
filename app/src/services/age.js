@@ -19,7 +19,10 @@ export async function requestAgeSignal() {
   }
   try {
     const { AgeRange } = await import('@capgo/capacitor-age-range');
-    const r = await AgeRange.requestAgeRange({ ageGates: [18] });
+    const r = await Promise.race([
+      AgeRange.requestAgeRange({ ageGates: [18] }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('age_timeout')), 10000)),
+    ]);
     if (r.status === 'SHARING') {
       return { ok: (r.ageLower ?? 0) >= 18, lower: r.ageLower ?? 0, source: `apple_declared_age_range:${r.declarationSource || 'UNKNOWN'}` };
     }

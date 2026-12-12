@@ -159,6 +159,12 @@ export const api = {
           nonce: rawNonce,     // Supabase recebe o raw
         });
         if (error) throw toAppError(error);
+        const fn = result.response || {};
+        const full = [fn.givenName, fn.familyName].filter(Boolean).join(' ').trim();
+        if (full) {
+          await supabase.auth.updateUser({ data: { full_name: full, name: full } }).catch(() => {});
+          try { localStorage.setItem('basher_apple_name', fn.givenName || full); } catch {}
+        }
         return;
       }
 

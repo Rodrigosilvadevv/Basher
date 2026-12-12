@@ -26,7 +26,7 @@ function clusterize(map, people) {
   const pts = people.map((p) => ({ p, pt: map.latLngToLayerPoint([p.approx_lat, p.approx_lng]) }));
   const used = new Set();
   const out = [];
-  for (let i = 0; i < pts.length; i++) {
+  for (  i = 0; i < pts.length; i++) {
     if (used.has(i)) continue;
     const group = [pts[i]];
     used.add(i);

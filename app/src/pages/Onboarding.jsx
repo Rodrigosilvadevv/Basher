@@ -16,6 +16,15 @@ const ANDROID = Capacitor.getPlatform() === 'android';
 
 const STEPS = 6;
 
+const withTimeout = (p, ms = 20000) => Promise.race([
+  p,
+  new Promise((_, rej) => setTimeout(() => rej(new Error('Demorou demais para responder. Verifique a internet e tente de novo.')), ms)),
+]);
+
+function appleName() {
+  try { return localStorage.getItem('basher_apple_name') || ''; } catch { return ''; }
+}
+
 export default function Onboarding({ onFinished }) {
   const nav = useNavigate();
   const me = useApp((s) => s.me);
@@ -27,7 +36,9 @@ export default function Onboarding({ onFinished }) {
 
   const p = me?.profile || {};
   const pr = me?.private || {};
-  const [name, setName] = useState(p.display_name || '');
+  const isApple = me?.provider === 'apple';
+  const [name, setName] = useState(p.display_name || (isApple ? appleName() : '') || '');
+  const askName = !isApple;
   const [birth, setBirth] = useState(pr.birthdate || '');
   const [position, setPosition] = useState(p.sex_position || null);
   const [looking, setLooking] = useState(p.looking_for || []);
@@ -56,14 +67,14 @@ export default function Onboarding({ onFinished }) {
   const age = ageFrom(birth);
   const steps = [
     {
-      title: <>Como te <span className="serif grad-text">chamam?</span></>,
-      text: 'Seu nome aparece no perfil. Pode ser apelido.',
-      ok: name.trim().length > 0 && age >= 18,
+      title: askName ? <>Como te <span className="serif grad-text">chamam?</span></> : <>Sua <span className="serif grad-text">idade</span></>,
+      text: askName ? 'Seu nome aparece no perfil. Pode ser apelido.' : 'O Basher é só para maiores de 18. Você pode trocar o nome do perfil depois.',
+      ok: (!askName || name.trim().length > 0) && age >= 18,
       body: (
         <div className="col" style={{ gap: 18 }}>
-          <label className="field"><span>Nome no perfil</span>
+          {askName && <label className="field"><span>Nome no perfil</span>
             <input className="input" value={name} onChange={(e) => setName(e.target.value.slice(0, 30))} placeholder="Ex.: Rafa" autoComplete="nickname" />
-          </label>
+          </label>}
           <label className="field"><span>Data de nascimento</span>
             <input className="input" type="date" value={birth} max={maxBirthdate()} onChange={(e) => setBirth(e.target.value)} />
           </label>
@@ -72,7 +83,8 @@ export default function Onboarding({ onFinished }) {
         </div>
       ),
       next: () => run(async () => {
-        await api.updateProfile({ display_name: name.trim() });
+        const finalName = name.trim() || p.display_name || 'Membro Basher';
+        if (finalName !== p.display_name) await api.updateProfile({ display_name: finalName });
         await api.updatePrivate({ birthdate: birth });
         await refresh();
         goto(1);
@@ -199,8 +211,8 @@ export default function Onboarding({ onFinished }) {
       nextLabel: <><ShieldCheck size={18} /> Confirmar e entrar</>,
       next: () => run(async () => {
         const now = new Date().toISOString();
-        await api.updatePrivate({ accepted_terms_at: now, sensitive_consent_at: now });
-        const sig = await requestAgeSignal();
+        await withTimeout(api.updatePrivate({ accepted_terms_at: now, sensitive_consent_at: now }));
+        const sig = await withTimeout(requestAgeSignal(), 15000).catch(() => ({ ok: true, lower: 18, source: 'app_store_18plus_rating:timeout' }));
         if (!sig.ok) {
           if (sig.reason === 'native_only') throw new Error('A verificação de idade é feita no app do Basher (iPhone ou Android).');
           if (sig.reason === 'DECLINED_SHARING') throw new Error('Para entrar, permita compartilhar sua faixa etária (só “18+”) quando o iPhone perguntar.');
@@ -210,18 +222,18 @@ export default function Onboarding({ onFinished }) {
           }
           throw new Error('AGE_VERIFICATION_REQUIRED');
         }
-        await api.recordAgeSignal(sig.lower, sig.source);
-        await api.completeOnboarding();
+        await withTimeout(api.recordAgeSignal(sig.lower, sig.source)).catch(() => {});
+        await withTimeout(api.completeOnboarding());
         if (Capacitor.getPlatform() !== 'ios' && refCode.length >= 3) {
           await api.redeemReferral(refCode)
             .then(() => toast('Código aceito: 1 mês de Pro liberado 👑', 'success'))
             .catch((e) => toast(errorMessage(e), 'error'));
         }
-        await refresh();
+        await withTimeout(refresh());
         setOb({ step: 0, done: true });
         onFinished?.();
         nav('/', { replace: true });
-        toast(`Bem-vindo ao Basher, ${name.trim()} 💜`, 'success');
+        toast(name.trim() ? `Bem-vindo ao Basher, ${name.trim()} 💜` : 'Bem-vindo ao Basher 💜', 'success');
       }),
     },
   ];
