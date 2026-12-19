@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { LocateFixed, ShieldCheck, Flame, X } from 'lucide-react';
+import { LocateFixed, ShieldCheck, Flame, X, HeartPulse } from 'lucide-react';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { env, DEFAULT_COORDS } from '../lib/env';
@@ -11,6 +11,8 @@ import { formatDistance } from '../lib/format';
 import { positionShort } from '../config/options';
 import Segmented from '../components/Segmented';
 import Avatar from '../components/Avatar';
+import saudePrep from '../data/saude_prep.json';
+import './mapHealth.css';
 
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19.5 21 12 16.8 4.5 21Z"/></svg>';
 const CLUSTER_PX = 40;
@@ -21,6 +23,9 @@ const angleOf = (id) => {
   for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 360;
   return h;
 };
+
+// escapa texto vindo do JSON antes de montar HTML
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function clusterize(map, people) {
   const pts = people.map((p) => ({ p, pt: map.latLngToLayerPoint([p.approx_lat, p.approx_lng]) }));
@@ -68,6 +73,22 @@ function iconFor(c) {
   });
 }
 
+// marcador de unidade de saúde (dado público, não tem relação com pessoas)
+const healthIcon = () => L.divIcon({
+  className: '',
+  iconSize: [30, 30],
+  iconAnchor: [15, 15],
+  html: '<div class="mk-health"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></div>',
+});
+
+const healthPopup = (u) => `
+  <div class="health-pop">
+    <b>${esc(u.nome)}</b>
+    <small>${esc(u.tipo)} · ${esc(u.municipio)}</small>
+    <p>${esc(u.endereco)}</p>
+    <p class="health-note">Testagem e PrEP pelo SUS. Confirme o atendimento na unidade antes de ir.</p>
+  </div>`;
+
 export default function MapPage() {
   const nav = useNavigate();
   const coords = useApp((s) => s.coords);
@@ -76,6 +97,7 @@ export default function MapPage() {
   const el = useRef(null);
   const map = useRef(null);
   const layer = useRef(null);
+  const healthLayer = useRef(null);
   const meMarker = useRef(null);
   const [people, setPeople] = useState([]);
   const [mode, setMode] = useState('all');
@@ -83,6 +105,7 @@ export default function MapPage() {
   const [loading, setLoading] = useState(true);
   const [tilesOk, setTilesOk] = useState(true);
   const [zoomTick, setZoomTick] = useState(0);
+  const [showHealth, setShowHealth] = useState(false);
 
   // cria o mapa uma vez
   useEffect(() => {
@@ -101,6 +124,7 @@ export default function MapPage() {
     tiles.on('tileload', () => { errs = 0; setTilesOk(true); });
     m.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     layer.current = L.layerGroup().addTo(m);
+    healthLayer.current = L.layerGroup();
     meMarker.current = L.marker([center.lat, center.lng], {
       icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: '<div class="mk-me"><i></i><b></b></div>' }),
       interactive: false,
@@ -120,6 +144,25 @@ export default function MapPage() {
     meMarker.current?.setLatLng([center.lat, center.lng]);
     meMarker.current?.setOpacity(explore ? 0 : 1);
   }, [center.lat, center.lng, explore]);
+
+  // liga e desliga a camada de saúde
+  useEffect(() => {
+    const m = map.current;
+    const g = healthLayer.current;
+    if (!m || !g) return;
+    if (showHealth) {
+      if (!g.getLayers().length) {
+        saudePrep.unidades.forEach((u) => {
+          L.marker([u.lat, u.lng], { icon: healthIcon(), keyboard: true, title: u.nome })
+            .bindPopup(healthPopup(u), { maxWidth: 260 })
+            .addTo(g);
+        });
+      }
+      g.addTo(m);
+    } else {
+      m.removeLayer(g);
+    }
+  }, [showHealth]);
 
   // carrega pessoas
   useEffect(() => {
@@ -173,6 +216,14 @@ export default function MapPage() {
           )}
         </div>
       </div>
+
+      <button
+        className={`map-health-toggle glass ${showHealth ? 'on' : ''}`}
+        aria-pressed={showHealth}
+        onClick={() => { setSelected(null); setShowHealth((v) => !v); }}
+      >
+        <HeartPulse size={16} /> Saúde
+      </button>
 
       <div className="map-privacy"><ShieldCheck size={13} /> Posições aproximadas (~200 m)</div>
 

@@ -1,0 +1,19 @@
+{
+  "fonte": "Dispensação de PrEP 2025 (Ministério da Saúde, dados abertos) cruzada com o CNES (coordenadas e endereço). Dados públicos, sem nenhum dado de usuário.",
+  "atualizado_em": "2026-12-18",
+  "aviso": "Confirme o atendimento na unidade antes de ir. Os serviços podem mudar.",
+  "unidades": [
+    { "nome": "COA - Centro de Orientação e Aconselhamento (Rosário)", "municipio": "Curitiba", "tipo": "Serviço Especializado", "endereco": "Rua do Rosário, 144 - Centro", "lat": -25.4282887, "lng": -49.2732968 },
+    { "nome": "Centro de Especialidades Salgado Filho", "municipio": "Curitiba", "tipo": "Serviço Especializado", "endereco": "Avenida Salgado Filho, 5265 - Uberaba", "lat": -25.4884580076, "lng": -49.223062 },
+    { "nome": "Hospital Osvaldo Cruz", "municipio": "Curitiba", "tipo": "Serviço Especializado", "endereco": "Rua Ubaldino do Amaral, 545 - Alto da XV", "lat": -25.4256471528, "lng": -49.2592050467 },
+    { "nome": "Centro de Especialidades Santa Felicidade", "municipio": "Curitiba", "tipo": "Serviço Especializado", "endereco": "Avenida Toaldo Túlio, 2500 - Santa Felicidade", "lat": -25.4125741575, "lng": -49.3509298 },
+    { "nome": "Distrito Sanitário Tatuquara", "municipio": "Curitiba", "tipo": "Serviço Especializado", "endereco": "Rua Olivardo Koronoski Bueno, s/n - Tatuquara", "lat": -25.5755966325, "lng": -49.3317568302 },
+    { "nome": "Unidade de Saúde Vila Hauer", "municipio": "Curitiba", "tipo": "Serviço Especializado", "endereco": "Rua Waldemar Kost, 650 - Hauer", "lat": -25.4821856, "lng": -49.2476453 },
+    { "nome": "1º Centro de Saúde Deputado Gercino Coelho (Primeiro Centro)", "municipio": "Guanambi/BA", "tipo": "Testagem e PrEP (informado pela equipe)", "endereco": "Av. Barão do Rio Branco, 520-532 - Guanambi/BA", "lat": -14.2214551, "lng": -42.7762019 }
+  ],
+  "pendentes": [
+    "Curitiba: Hospital de Clínicas (UFPR) e Clínica E-COA ainda sem endereço confirmado.",
+    "Colombo, São José dos Pinhais, Pinhais, Araucária, Campo Largo e Piraquara: unidades da lista de PrEP ainda sem correspondência confiável no CNES.",
+    "Fazenda Rio Grande: não aparece na lista de dispensação de PrEP 2025."
+  ]
+}

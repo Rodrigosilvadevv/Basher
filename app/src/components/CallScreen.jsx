@@ -4,6 +4,7 @@ import { Phone, PhoneOff, Mic, MicOff, Video, VideoOff, SwitchCamera, UsersRound
 import { useApp } from '../store/useApp';
 import { useCall, acceptCall, declineCall, ignoreCall, endCall, toggleMute, toggleCamera, flipCamera } from '../lib/calls';
 import Avatar from './Avatar';
+import '../styles/callfix.css';
 
 function MediaEl({ stream, muted, mirror, className, video }) {
   const ref = useRef(null);

@@ -1,0 +1,59 @@
+/* camada de saúde do mapa: estilos isolados, não mexem no restante do app */
+
+.map-health-toggle {
+  position: absolute;
+  left: 12px;
+  bottom: 84px;
+  z-index: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #e5e7eb;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-health-toggle.on {
+  background: #0f766e;
+  border-color: #14b8a6;
+  color: #fff;
+}
+
+.mk-health {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #0f766e;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  display: grid;
+  place-items: center;
+}
+.mk-health svg {
+  width: 16px;
+  height: 16px;
+  fill: #fff;
+}
+
+.health-pop {
+  font-size: 13px;
+  line-height: 1.35;
+  color: #111827;
+}
+.health-pop b {
+  display: block;
+  margin-bottom: 2px;
+}
+.health-pop small {
+  color: #4b5563;
+}
+.health-pop p {
+  margin: 6px 0 0;
+}
+.health-pop .health-note {
+  color: #6b7280;
+  font-size: 12px;
+}

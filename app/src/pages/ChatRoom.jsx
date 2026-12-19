@@ -46,6 +46,7 @@ export default function ChatRoom() {
   const [actionMsg, setActionMsg] = useState(null);
   const [sending, setSending] = useState(false);
   const [seen, setSeen] = useState([]); // [{ user_id, seen_at }]
+  const [memberReport, setMemberReport] = useState(null); // { id, name } de um membro do grupo a denunciar
   const inCall = useCall((s) => !!s.call);
   const list = useRef(null);
   const sub = useRef(null);
@@ -345,6 +346,9 @@ export default function ChatRoom() {
               <div key={m.user_id} className="list-item">
                 <Avatar src={m.profile?.avatar_url} name={m.profile?.display_name} size={36} />
                 <span className="txt">{m.user_id === myId ? 'Você' : m.profile?.display_name}{m.role !== 'member' && <small>{m.role === 'owner' ? 'Criador' : 'Admin'}</small>}</span>
+                {m.user_id !== myId && (
+                  <button className="icon-btn" aria-label={`Denunciar ${m.profile?.display_name || 'membro'}`} onClick={() => setMemberReport({ id: m.user_id, name: m.profile?.display_name })}><Flag size={17} /></button>
+                )}
                 {['owner', 'admin'].includes(conv.myRole) && m.user_id !== myId && m.role !== 'owner' && (
                   <button className="icon-btn" aria-label="Remover" onClick={async () => { await api.removeGroupMember(id, m.user_id); setConv(await api.conversation(id)); }}><X size={18} /></button>
                 )}
@@ -353,6 +357,16 @@ export default function ChatRoom() {
           </div>
           <button className="btn btn-glass btn-block" style={{ marginTop: 18, color: 'var(--danger)' }} onClick={leave}><LogOut size={17} /> Sair do grupo</button>
         </Sheet>
+      )}
+
+      {conv.is_group && (
+        <ReportSheet
+          open={!!memberReport}
+          onClose={() => setMemberReport(null)}
+          userId={memberReport?.id}
+          name={memberReport?.name}
+          onDone={() => setMemberReport(null)}
+        />
       )}
 
       <Sheet open={!!actionMsg} onClose={() => setActionMsg(null)}>

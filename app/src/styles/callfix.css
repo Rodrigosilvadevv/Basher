@@ -1,0 +1,6 @@
+/* ligação de vídeo: o vídeo do outro lado inteiro, sem cortar nem ampliar a pessoa.
+   Antes era object-fit: cover, que corta as bordas quando a proporção não bate com a tela. */
+.call-remote {
+  object-fit: contain;
+  background: #000;
+}
