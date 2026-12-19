@@ -275,9 +275,48 @@ export function ringIncoming(row, conv) {
 }
 let ringTimeout = null;
 let vibTimer = null;
+// chamada recebida com o app aberto: toque + vibração (antes só vibrava, e o iPhone ignora navigator.vibrate)
+let ringtone = null;
+function startRingtone() {
+  stopRingtone();
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    ctx.resume?.().catch?.(() => {});
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(ctx.destination);
+    const a = ctx.createOscillator(); a.frequency.value = 480; a.connect(gain); a.start();
+    const b = ctx.createOscillator(); b.frequency.value = 620; b.connect(gain); b.start();
+    const ring = () => {
+      const t = ctx.currentTime;
+      [0, 0.5].forEach((o) => {
+        gain.gain.setValueAtTime(0, t + o);
+        gain.gain.linearRampToValueAtTime(0.18, t + o + 0.02);
+        gain.gain.setValueAtTime(0.18, t + o + 0.35);
+        gain.gain.linearRampToValueAtTime(0, t + o + 0.37);
+      });
+    };
+    ring();
+    ringtone = { ctx, timer: setInterval(ring, 2000) };
+  } catch { /* sem áudio */ }
+}
+function stopRingtone() {
+  if (!ringtone) return;
+  clearInterval(ringtone.timer);
+  ringtone.ctx.close().catch(() => {});
+  ringtone = null;
+}
 function vibrate(on) {
   clearInterval(vibTimer);
-  if (on && navigator.vibrate) vibTimer = setInterval(() => navigator.vibrate?.([400, 200, 400]), 2000);
+  if (!on) { stopRingtone(); return; }
+  startRingtone();
+  const buzz = () => {
+    if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
+    import('@capacitor/haptics').then(({ Haptics }) => Haptics.vibrate({ duration: 400 })).catch(() => {});
+  };
+  buzz();
+  vibTimer = setInterval(buzz, 2000);
 }
 
 export async function acceptCall(me, { fromCallKit = false } = {}) {

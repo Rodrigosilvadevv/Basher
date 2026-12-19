@@ -17,6 +17,7 @@ import { SwitchRow } from '../components/Switch';
 import Upsell, { useProGate } from '../components/Upsell';
 import Empty from '../components/Empty';
 import { tap } from '../lib/haptics';
+import '../styles/topbarfade.css';
 import { invalidateStories } from '../lib/storyCache';
 
 const PAGE = 60;

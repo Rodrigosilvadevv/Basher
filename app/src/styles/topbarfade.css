@@ -1,0 +1,13 @@
+/* barra de cima mais clara e com transição suave para o conteúdo (sem corte seco) */
+.topbar:not(.clear) {
+  background: linear-gradient(180deg, rgba(14, 9, 24, 0.85), rgba(14, 9, 24, 0.55));
+  border-bottom: 0;
+}
+.topbar:not(.clear)::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: -18px;
+  height: 18px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(14, 9, 24, 0.55), transparent);
+}
