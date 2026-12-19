@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { LocateFixed, ShieldCheck, Flame, X, HeartPulse } from 'lucide-react';
+import { LocateFixed, ShieldCheck, Flame, X } from 'lucide-react';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { env, DEFAULT_COORDS } from '../lib/env';
@@ -222,7 +222,7 @@ export default function MapPage() {
         aria-pressed={showHealth}
         onClick={() => { setSelected(null); setShowHealth((v) => !v); }}
       >
-        <HeartPulse size={16} /> Saúde
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6" /></svg> Saúde
       </button>
 
       <div className="map-privacy"><ShieldCheck size={13} /> Posições aproximadas (~200 m)</div>
