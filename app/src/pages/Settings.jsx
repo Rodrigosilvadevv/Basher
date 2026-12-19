@@ -8,6 +8,7 @@ import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
 import { env } from '../lib/env';
+import { supabase } from '../lib/supabase';
 import { getPosition } from '../services/location';
 import { manageSubscriptionsUrl, restore, storeName } from '../services/purchases';
 import TopBar from '../components/TopBar';
@@ -35,6 +36,12 @@ export default function Settings() {
   const [sheet, setSheet] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => { api.adminIsAdmin?.().then(setIsAdmin).catch(() => {}); }, []);
+  // item do guia de profissionais só aparece quando o admin liga o guia
+  const [guideOn, setGuideOn] = useState(false);
+  useEffect(() => {
+    supabase?.from('app_config').select('value').eq('key', 'guia_profissionais_ativo').maybeSingle()
+      .then(({ data }) => setGuideOn(data?.value === true || data?.value === 'true')).catch?.(() => {});
+  }, []);
   const [blocked, setBlocked] = useState([]);
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -149,6 +156,7 @@ export default function Settings() {
         <div className="section">
           <div className="section-title">Ajuda</div>
           <div className="list">
+            {guideOn && <button className="list-item" onClick={() => nav('/guia')}><Star /><span className="txt">Guia de profissionais<small>Psicólogos, advogados e mais, que acolhem a comunidade</small></span></button>}
             <button className="list-item" onClick={() => nav('/suporte')}><LifeBuoy /><span className="txt">Fale com a equipe<small>Converse com a gente pelo app</small></span></button>
             <button className="list-item" onClick={() => nav('/embaixador')}><Star /><span className="txt">Seja embaixador(a) Basher<small>Divulgue o app e ganhe por cada assinatura</small></span></button>
             {isAdmin && <button className="list-item" onClick={() => nav('/admin')}><ShieldCheck /><span className="txt">Painel de moderação<small>Denúncias e suporte</small></span></button>}

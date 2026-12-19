@@ -14,6 +14,7 @@ import { useProGate } from '../components/Upsell';
 import Avatar from '../components/Avatar';
 import saudePrep from '../data/saude_prep.json';
 import './mapHealth.css';
+import PlaceReviews from '../components/PlaceReviews';
 
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19.5 21 12 16.8 4.5 21Z"/></svg>';
 const CLUSTER_PX = 40;
@@ -107,6 +108,7 @@ export default function MapPage() {
   const [tilesOk, setTilesOk] = useState(true);
   const [zoomTick, setZoomTick] = useState(0);
   const [showHealth, setShowHealth] = useState(true); // ligada por padrão
+  const [healthSel, setHealthSel] = useState(null); // unidade de saúde aberta, para avaliar
   const [pick, setPick] = useState(null); // ponto segurado no mapa, para explorar
   const setExplore = useApp((s) => s.setExplore);
   const status = useApp((s) => s.status);
@@ -140,6 +142,29 @@ export default function MapPage() {
     m.on('click', () => setSelected(null));
     // segurar um ponto no mapa oferece explorar a região ali (sem nome de cidade: usa só as coordenadas)
     m.on('contextmenu', (e) => { setSelected(null); setPick({ lat: e.latlng.lat, lng: e.latlng.lng }); });
+    // no app nativo do iPhone o Leaflet não gera o toque longo; detecta na mão (segurar ~600 ms sem arrastar)
+    {
+      const el = m.getContainer();
+      let t = null; let start = null;
+      const cancel = () => { clearTimeout(t); t = null; };
+      el.addEventListener('touchstart', (ev) => {
+        if (ev.touches.length !== 1) return cancel();
+        const p = ev.touches[0];
+        start = { x: p.clientX, y: p.clientY };
+        cancel();
+        t = setTimeout(() => {
+          const r = el.getBoundingClientRect();
+          const ll = m.containerPointToLatLng([start.x - r.left, start.y - r.top]);
+          setSelected(null); setPick({ lat: ll.lat, lng: ll.lng });
+        }, 600);
+      }, { passive: true });
+      el.addEventListener('touchmove', (ev) => {
+        const p = ev.touches[0];
+        if (start && p && Math.hypot(p.clientX - start.x, p.clientY - start.y) > 10) cancel();
+      }, { passive: true });
+      el.addEventListener('touchend', cancel, { passive: true });
+      el.addEventListener('touchcancel', cancel, { passive: true });
+    }
     map.current = m;
     setTimeout(() => m.invalidateSize(), 50);
     return () => m.remove();
@@ -163,6 +188,7 @@ export default function MapPage() {
         saudePrep.unidades.forEach((u) => {
           L.marker([u.lat, u.lng], { icon: healthIcon(), keyboard: true, title: u.nome })
             .bindPopup(healthPopup(u), { maxWidth: 260 })
+            .on('click', () => { setSelected(null); setHealthSel(u); })
             .addTo(g);
         });
       }
@@ -238,6 +264,8 @@ export default function MapPage() {
       <button className="icon-btn glass map-locate" aria-label="Centralizar" onClick={() => map.current?.flyTo([center.lat, center.lng], 15, { duration: 0.6 })}>
         <LocateFixed size={22} />
       </button>
+
+      {healthSel && <PlaceReviews unit={healthSel} onClose={() => setHealthSel(null)} />}
 
       {pick && (
         <div className="map-panel rise">

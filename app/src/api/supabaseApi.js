@@ -529,6 +529,10 @@ export const api = {
     };
   },
 
+  // ---------------- Avaliação anônima de lugares ----------------
+  async placeSummary(key) { return unwrap(await supabase.rpc('place_summary', { p_key: key })); },
+  async placeReview(key, r) { unwrap(await supabase.rpc('place_review', { p_key: key, p_rating: r.rating, p_has_test: r.has_test, p_has_prep: r.has_prep, p_comment: r.comment || '' })); },
+
   // ---------------- Guia de profissionais ----------------
   async guideList(uf = null, city = null) { return unwrap(await supabase.rpc('guide_list', { p_uf: uf, p_city: city })) || []; },
   async guideRegister(d) { return unwrap(await supabase.rpc('guide_register', { p_name: d.name, p_specialty: d.specialty, p_registration: d.registration, p_city: d.city, p_uf: d.uf, p_contact: d.contact || null, p_about: d.about || null })); },
