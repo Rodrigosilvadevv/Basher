@@ -33,8 +33,8 @@
 }
 
 .mk-health {
-  width: 30px;
-  height: 30px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: #0f766e;
   border: 2px solid #fff;
@@ -43,8 +43,8 @@
   place-items: center;
 }
 .mk-health svg {
-  width: 16px;
-  height: 16px;
+  width: 12px;
+  height: 12px;
   fill: #fff;
 }
 
