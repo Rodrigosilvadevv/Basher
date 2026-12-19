@@ -16,6 +16,16 @@
   font-weight: 600;
   cursor: pointer;
 }
+/* o .glass global deixa o fundo claro, e o texto ficava invisível sobre o mapa */
+.map-screen .map-health-toggle.glass {
+  background: rgba(14, 9, 24, 0.9);
+  color: #fff;
+  border-color: rgba(196, 166, 255, 0.35);
+}
+.map-screen .map-health-toggle.glass.on {
+  background: #0f766e;
+  border-color: #14b8a6;
+}
 .map-health-toggle.on {
   background: #0f766e;
   border-color: #14b8a6;
