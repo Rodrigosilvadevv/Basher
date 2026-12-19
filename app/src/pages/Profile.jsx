@@ -21,8 +21,29 @@ export default function Profile() {
   const [albums, setAlbums] = useState([]);
   const [busy, setBusy] = useState(false);
   const [hasStory, setHasStory] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [highlights, setHighlights] = useState([]);
   const p = me?.profile || {};
   const age = ageFrom(me?.private?.birthdate);
+
+  const loadHighlights = () => {
+    if (me?.id) api.highlightsOf(me.id).then(setHighlights).catch(() => {});
+  };
+  useEffect(() => { loadHighlights(); }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { api.adminIsAdmin?.().then(setIsAdmin).catch(() => setIsAdmin(false)); }, []);
+
+  const addHighlight = async (file) => {
+    setBusy(true);
+    try {
+      await api.createHighlight(file, '');
+      toast('Destaque publicado', 'success');
+      loadHighlights();
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     api.getMe().then(setMe).catch(() => {});
@@ -119,6 +140,25 @@ export default function Profile() {
           </div>
           <p className="faint tiny" style={{ marginTop: 8 }}>Toque numa foto para torná-la principal. Sem nudez nas fotos públicas.</p>
         </div>
+
+        {(isAdmin || highlights.length > 0) && (
+          <div className="section">
+            <div className="section-title"><span className="grow">Destaques</span></div>
+            <div className="album-strip hscroll">
+              {highlights.map((h) => (
+                <div key={h.id} className="album-tile">
+                  <img src={h.media_url} alt="" />
+                </div>
+              ))}
+              {isAdmin && (
+                <FilePick className="album-tile new" onFiles={addHighlight} disabled={busy} ariaLabel="Postar destaque">
+                  <span className="album-tile-empty">{busy ? <span className="spinner" /> : <Plus />}</span>
+                  <b>Novo destaque</b>
+                </FilePick>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="section">
           <div className="section-title"><span className="grow">Álbuns privados</span>
