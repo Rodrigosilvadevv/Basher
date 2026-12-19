@@ -52,6 +52,10 @@ export default function CallScreen() {
     active: null,
   }[call.status];
 
+  // espelha só a câmera frontal; a traseira aparece na posição real
+  const facingMode = local?.getVideoTracks?.()[0]?.getSettings?.().facingMode;
+  const selfMirror = facingMode ? facingMode === 'user' : true;
+
   return createPortal(
     <div className={`call-layer ${video ? 'is-video' : ''}`} role="dialog" aria-label="Ligação">
       {/* vídeos dos outros */}
@@ -73,7 +77,7 @@ export default function CallScreen() {
       {video && remoteList.length > 0 && call.startedAt && <div className="call-top"><b>{call.title}</b> · <Timer from={call.startedAt} /></div>}
 
       {video && local && !cameraOff && call.status !== 'ringing' && (
-        <MediaEl stream={local} video muted mirror className="call-self" />
+        <MediaEl stream={local} video muted mirror={selfMirror} className="call-self" />
       )}
 
       {call.status === 'ringing' && (

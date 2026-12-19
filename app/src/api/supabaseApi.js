@@ -529,6 +529,13 @@ export const api = {
     };
   },
 
+  // ---------------- Guia de profissionais ----------------
+  async guideList(uf = null, city = null) { return unwrap(await supabase.rpc('guide_list', { p_uf: uf, p_city: city })) || []; },
+  async guideRegister(d) { return unwrap(await supabase.rpc('guide_register', { p_name: d.name, p_specialty: d.specialty, p_registration: d.registration, p_city: d.city, p_uf: d.uf, p_contact: d.contact || null, p_about: d.about || null })); },
+  async adminGuideList(status = 'pending') { return unwrap(await supabase.rpc('admin_guide_list', { p_status: status })) || []; },
+  async adminGuideReview(id, approve) { unwrap(await supabase.rpc('admin_guide_review', { p_id: id, p_approve: approve })); },
+  async adminGuideToggle(on) { unwrap(await supabase.rpc('admin_guide_toggle', { p_on: on })); },
+
   // ---------------- Moderação (/admin) ----------------
   async adminIsAdmin() { return !!unwrap(await supabase.rpc('is_app_admin')); },
   async adminStats() { return unwrap(await supabase.rpc('admin_stats')); },
@@ -638,6 +645,19 @@ export const api = {
     );
     const author = unwrap(await supabase.from('profiles').select('id,display_name,avatar_url').eq('id', authorId).single());
     return { author, stories: rows };
+  },
+  // destaque: story que não expira; só o administrador consegue criar (ver migração 20261218235000)
+  async highlightsOf(authorId) {
+    return unwrap(
+      await supabase.from('stories').select('id,author_id,media_url,caption,created_at,expires_at')
+        .eq('author_id', authorId).eq('highlight', true).order('created_at'),
+    ) || [];
+  },
+  async createHighlight(file, caption = '') {
+    const me = await myId();
+    const media_path = `${me}/highlight-${newId()}.jpg`;
+    const media_url = await uploadTo('posts', media_path, file, { max: 1280, quality: 0.8 });
+    unwrap(await supabase.from('stories').insert({ author_id: me, media_url, media_path, caption, highlight: true, expires_at: 'infinity' }));
   },
   async createStory(file, caption = '') {
     const me = await myId();

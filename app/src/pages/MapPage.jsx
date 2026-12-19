@@ -10,6 +10,7 @@ import { errorMessage } from '../lib/errors';
 import { formatDistance } from '../lib/format';
 import { positionShort } from '../config/options';
 import Segmented from '../components/Segmented';
+import { useProGate } from '../components/Upsell';
 import Avatar from '../components/Avatar';
 import saudePrep from '../data/saude_prep.json';
 import './mapHealth.css';
@@ -105,7 +106,12 @@ export default function MapPage() {
   const [loading, setLoading] = useState(true);
   const [tilesOk, setTilesOk] = useState(true);
   const [zoomTick, setZoomTick] = useState(0);
-  const [showHealth, setShowHealth] = useState(false);
+  const [showHealth, setShowHealth] = useState(true); // ligada por padrão
+  const [pick, setPick] = useState(null); // ponto segurado no mapa, para explorar
+  const setExplore = useApp((s) => s.setExplore);
+  const status = useApp((s) => s.status);
+  const pro = !!status?.is_pro;
+  const gate = useProGate();
 
   // cria o mapa uma vez
   useEffect(() => {
@@ -132,6 +138,8 @@ export default function MapPage() {
     }).addTo(m);
     m.on('zoomend', () => setZoomTick((t) => t + 1));
     m.on('click', () => setSelected(null));
+    // segurar um ponto no mapa oferece explorar a região ali (sem nome de cidade: usa só as coordenadas)
+    m.on('contextmenu', (e) => { setSelected(null); setPick({ lat: e.latlng.lat, lng: e.latlng.lng }); });
     map.current = m;
     setTimeout(() => m.invalidateSize(), 50);
     return () => m.remove();
@@ -230,6 +238,22 @@ export default function MapPage() {
       <button className="icon-btn glass map-locate" aria-label="Centralizar" onClick={() => map.current?.flyTo([center.lat, center.lng], 15, { duration: 0.6 })}>
         <LocateFixed size={22} />
       </button>
+
+      {pick && (
+        <div className="map-panel rise">
+          <div className="row" style={{ padding: '0 4px 10px' }}>
+            <b className="grow">Explorar esta região?</b>
+            <button className="icon-btn" style={{ width: 34, height: 34 }} onClick={() => setPick(null)} aria-label="Cancelar"><X size={18} /></button>
+          </div>
+          <p className="muted small" style={{ padding: '0 4px 10px' }}>Veja quem está por ali, mesmo sem estar lá.</p>
+          <button className="btn" onClick={() => {
+            if (!pro) { setPick(null); gate('explorar'); return; }
+            setExplore({ name: 'Ponto no mapa', lat: pick.lat, lng: pick.lng });
+            setPick(null);
+            nav('/');
+          }}>Explorar aqui</button>
+        </div>
+      )}
 
       {selected && (
         <div className="map-panel rise">

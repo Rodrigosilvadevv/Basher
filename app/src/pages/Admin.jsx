@@ -6,6 +6,7 @@ import { api } from '../api';
 import { toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
 import Avatar from '../components/Avatar';
+import GuideAdmin from '../components/GuideAdmin';
 
 const REASONS = {
   underage: '🚨 Menor de idade', fake: 'Perfil falso', harassment: 'Assédio', spam: 'Spam',
@@ -153,9 +154,11 @@ export default function Admin() {
           <button className={section === 'support' ? 'on' : ''} onClick={() => setSection('support')}>🛟 Suporte {stats?.support_unread ? `(${stats.support_unread} nova${stats.support_unread > 1 ? 's' : ''})` : ''}</button>
           <button className={section === 'verif' ? 'on' : ''} onClick={() => setSection('verif')}>✅ Verificações {stats?.verif_pending ? `(${stats.verif_pending})` : ''}</button>
           <button className={section === 'promo' ? 'on' : ''} onClick={() => setSection('promo')}>🎟️ Promotoras</button>
+          <button className={section === 'guia' ? 'on' : ''} onClick={() => setSection('guia')}>🩺 Guia</button>
         </div>
 
         {section === 'promo' && <><Candidates /><Promoters /></>}
+        {section === 'guia' && <GuideAdmin />}
 
         {section === 'verif' && (
           <>

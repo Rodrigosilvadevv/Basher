@@ -1,6 +1,10 @@
-/* ligação de vídeo: o vídeo do outro lado inteiro, sem cortar nem ampliar a pessoa.
-   Antes era object-fit: cover, que corta as bordas quando a proporção não bate com a tela. */
-.call-remote {
+/* ligação de vídeo: mostra a imagem inteira, sem cortar nem ampliar.
+   Antes era object-fit: cover (pages.css), que corta a imagem quando a proporção não bate.
+   Seletor com .call-layer para ganhar da regra antiga, qualquer que seja a ordem de carregamento. */
+.call-layer .call-remote,
+.call-layer .call-self {
   object-fit: contain;
+}
+.call-layer .call-remote {
   background: #000;
 }

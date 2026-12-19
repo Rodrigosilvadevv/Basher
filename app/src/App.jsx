@@ -36,6 +36,7 @@ import Admin from './pages/Admin';
 import Support from './pages/Support';
 import Ambassador from './pages/Ambassador';
 import Verify from './pages/Verify';
+import GuidePage from './pages/GuidePage';
 
 const TAB_ROUTES = ['/', '/mapa', '/agora', '/chats', '/perfil'];
 
@@ -240,6 +241,7 @@ function Shell() {
       <Route path="suporte" element={<Support />} />
       <Route path="embaixador" element={<Ambassador />} />
       <Route path="verificar" element={<Verify />} />
+      <Route path="guia" element={<GuidePage />} />
       <Route path="pro" element={<Pro />} />
       <Route path="visitas" element={<Viewers />} />
       <Route path="stories/:authorId" element={<Stories />} />

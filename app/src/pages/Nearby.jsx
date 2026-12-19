@@ -194,7 +194,7 @@ export default function Nearby() {
       </div>
 
       <FilterSheet open={sheet === 'filters'} onClose={() => setSheet(null)} filters={filters} setFilters={setFilters} reset={resetFilters} pro={pro} gate={gate} />
-      <Sheet open={sheet === 'explore'} onClose={() => setSheet(null)} title="Explorar cidades">
+      <Sheet open={sheet === 'explore'} onClose={() => setSheet(null)} title="Explorar cidades" tall>
         <CitySearch open={sheet === 'explore'} explore={explore}
           onPick={(c) => { setExplore(c); setSheet(null); }}
           onReset={() => { setExplore(null); setSheet(null); }} />
@@ -257,7 +257,8 @@ function CitySearch({ open, explore, onPick, onReset }) {
       <p className="muted small" style={{ marginBottom: 12 }}>Veja e converse com quem está em outra cidade antes de chegar lá.</p>
       <div className="city-search">
         <Search size={18} />
-        <input className="input" autoFocus placeholder="Pesquisar cidade…" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" autoCorrect="off" />
+        <input className="input" autoFocus placeholder="Pesquisar cidade…" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" autoCorrect="off"
+          onFocus={(e) => { const el = e.currentTarget; setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350); }} />
       </div>
       <div className="list">
         {explore && (
