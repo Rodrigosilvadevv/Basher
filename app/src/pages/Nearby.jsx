@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SlidersHorizontal, Globe, MapPinOff, RefreshCw, Crown, X, Navigation2, Search, MapPin } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { SlidersHorizontal, Globe, MapPinOff, RefreshCw, Crown, X, Navigation2, Search, MapPin, ShieldCheck } from 'lucide-react';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
@@ -21,6 +22,9 @@ import { invalidateStories } from '../lib/storyCache';
 const PAGE = 60;
 
 export default function Nearby() {
+  const nav = useNavigate();
+  const [isAdmin, setIsAdmin] = useState(false); // atalho para o painel só aparece para administradores
+  useEffect(() => { api.adminIsAdmin?.().then(setIsAdmin).catch(() => setIsAdmin(false)); }, []);
   const me = useApp((s) => s.me);
   const status = useApp((s) => s.status);
   const filters = useApp((s) => s.filters);
@@ -127,6 +131,9 @@ export default function Nearby() {
     <div className="screen">
       <header className="topbar">
         <Logo onDoubleClick={() => settings.pinHash && setLocked(true)} />
+        {isAdmin && (
+          <button className="icon-btn" onClick={() => nav('/admin')} aria-label="Painel de moderação"><ShieldCheck size={20} /></button>
+        )}
         <div className="grow" />
         <button className={`icon-btn ${explore ? 'active' : ''}`} onClick={() => (pro ? setSheet('explore') : gate('explorar'))} aria-label="Explorar cidades">
           <Globe size={22} />
