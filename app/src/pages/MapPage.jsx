@@ -8,6 +8,9 @@ import { useApp, toast } from '../store/useApp';
 import { env, DEFAULT_COORDS } from '../lib/env';
 import { errorMessage } from '../lib/errors';
 import { formatDistance } from '../lib/format';
+
+// se a pessoa ativou o perfil no mapa nesta sessão (volta a false quando o app fecha)
+let mapConsentAsked = false;
 import { positionShort } from '../config/options';
 import Segmented from '../components/Segmented';
 import { useProGate } from '../components/Upsell';
@@ -95,7 +98,9 @@ export default function MapPage() {
   const nav = useNavigate();
   const coords = useApp((s) => s.coords);
   const explore = useApp((s) => s.explore);
-  const center = explore || coords || DEFAULT_COORDS;
+  // fora do Brasil (ex.: revisor nos EUA) o mapa abre em São Paulo, onde há unidades de saúde
+  const inBrazil = (c) => c && c.lat > -34 && c.lat < 5.5 && c.lng > -74 && c.lng < -34;
+  const center = explore || (inBrazil(coords) ? coords : DEFAULT_COORDS);
   const el = useRef(null);
   const map = useRef(null);
   const layer = useRef(null);
@@ -108,6 +113,15 @@ export default function MapPage() {
   const [tilesOk, setTilesOk] = useState(true);
   const [zoomTick, setZoomTick] = useState(0);
   const [showHealth, setShowHealth] = useState(true); // ligada por padrão
+  // começa sempre desativado; a pessoa ativa na mão e some ao fechar o app
+  const [onMap, setOnMap] = useState(mapConsentAsked);
+  const toggleOnMap = async (show) => {
+    try {
+      await api.updatePrivate({ hide_distance: !show });
+      mapConsentAsked = show;
+      setOnMap(show);
+    } catch (e) { toast(errorMessage(e), 'error'); }
+  };
   const [healthSel, setHealthSel] = useState(null); // unidade de saúde aberta, para avaliar
   const [pick, setPick] = useState(null); // ponto segurado no mapa, para explorar
   const setExplore = useApp((s) => s.setExplore);
@@ -264,6 +278,15 @@ export default function MapPage() {
       <button className="icon-btn glass map-locate" aria-label="Centralizar" onClick={() => map.current?.flyTo([center.lat, center.lng], 15, { duration: 0.6 })}>
         <LocateFixed size={22} />
       </button>
+
+      <div style={{ position: 'absolute', left: 12, bottom: 130, zIndex: 500, maxWidth: 230 }}>
+        <button className={`map-health-toggle glass ${onMap ? 'on' : ''}`} style={{ position: 'static' }}
+          aria-pressed={onMap} onClick={() => toggleOnMap(!onMap)}>
+          {onMap ? 'Perfil ativo no mapa' : 'Ativar perfil no mapa'}
+        </button>
+        {onMap && <div className="tiny" style={{ marginTop: 4, color: '#fff', opacity: 0.85, textShadow: '0 1px 2px #000' }}>
+          Seu perfil fica ativo só enquanto você estiver online ou com o app em segundo plano.</div>}
+      </div>
 
       {healthSel && <PlaceReviews unit={healthSel} onClose={() => setHealthSel(null)} />}
 

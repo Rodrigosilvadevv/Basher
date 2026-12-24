@@ -124,10 +124,9 @@ export default function UserProfile() {
         </div>
 
         <div className="pad">
-          {(positionLabel(p.sex_position) || stats.length > 0) && (
+          {stats.length > 0 && (
             <div className="section">
               <div className="chips">
-                {positionLabel(p.sex_position) && <span className="chip static on">{positionLabel(p.sex_position)}</span>}
                 {stats.map((s) => <span key={s.t} className="chip static">{s.icon}{s.t}</span>)}
               </div>
             </div>

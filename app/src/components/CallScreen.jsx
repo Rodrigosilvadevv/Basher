@@ -27,8 +27,27 @@ function MediaEl({ stream, muted, mirror, className, video }) {
       stream.removeEventListener?.('addtrack', play);
     };
   }, [stream]);
+  // se o vídeo e a tela estão na mesma orientação (os dois em pé ou os dois deitados), preenche a tela;
+  // se não (ex.: câmera deitada do computador vista no celular em pé), mostra inteiro com faixas
+  const [fit, setFit] = useState('contain');
+  const measure = () => {
+    const el = ref.current;
+    if (!el || !el.videoWidth) return;
+    const box = el.getBoundingClientRect();
+    const vidWide = el.videoWidth >= el.videoHeight;
+    const boxWide = box.width >= box.height;
+    setFit(vidWide === boxWide ? 'cover' : 'contain');
+  };
+  useEffect(() => {
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!video) return <audio ref={ref} autoPlay playsInline muted={muted} />;
-  return <video ref={ref} className={className} autoPlay playsInline muted={muted} style={mirror ? { transform: 'scaleX(-1)' } : undefined} />;
+  return (
+    <video ref={ref} className={className} autoPlay playsInline muted={muted}
+      onLoadedMetadata={measure} onResize={measure}
+      style={{ objectFit: fit, ...(mirror ? { transform: 'scaleX(-1)' } : {}) }} />
+  );
 }
 
 function Timer({ from }) {

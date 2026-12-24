@@ -167,12 +167,6 @@ export default function Nearby() {
           </button>
           <button className={`chip ${filters.with_photo ? 'on' : ''}`} onClick={() => setFilters({ with_photo: !filters.with_photo })}>Com foto</button>
           <button className={`chip ${sortVibe ? 'on' : ''}`} onClick={() => setSortVibe(!sortVibe)}>✨ Mais vibe</button>
-          {POSITIONS.slice(0, 5).map((p) => (
-            <button key={p.id} className={`chip ${filters.positions.includes(p.id) ? 'on' : ''} ${!pro ? 'locked' : ''}`}
-              onClick={() => (pro ? setFilters({ positions: filters.positions.includes(p.id) ? filters.positions.filter((x) => x !== p.id) : [...filters.positions, p.id] }) : gate('filtros'))}>
-              {p.label}{!pro && <Crown />}
-            </button>
-          ))}
         </div>
 
         {loading && !list.length ? (
@@ -237,7 +231,7 @@ function FilterSheet({ open, onClose, filters, setFilters, reset, pro, gate }) {
         </div>
         <div className="divider" style={{ margin: 0 }} />
         <div className="row"><b className="grow">Filtros Pro</b>{!pro && <span className="badge pro"><Crown />PRO</span>}</div>
-        <div className="field"><span>Posição</span><Chips options={POSITIONS} value={f.positions} onChange={(v) => upd({ positions: v })} locked={!pro} onLocked={() => { onClose(); gate('filtros'); }} /></div>
+
         <div className="field"><span>Procurando</span><Chips options={LOOKING_FOR} value={f.looking_for} onChange={(v) => upd({ looking_for: v })} locked={!pro} onLocked={() => { onClose(); gate('filtros'); }} /></div>
         <div className="field"><span>Tribos</span><Chips options={TRIBES} value={f.tribes} onChange={(v) => upd({ tribes: v })} locked={!pro} onLocked={() => { onClose(); gate('filtros'); }} /></div>
       </div>

@@ -2,7 +2,6 @@ import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, EyeOff, BadgeCheck } from 'lucide-react';
 import { formatDistance } from '../lib/format';
-import { positionShort } from '../config/options';
 import { initials } from '../lib/format';
 
 function ProfileCard({ p, vibe, index = 0 }) {
@@ -23,7 +22,6 @@ function ProfileCard({ p, vibe, index = 0 }) {
         {vibe >= 70 && (
           <span className="badge vibe"><Sparkles />{vibe}%</span>
         )}
-        {positionShort(p.sex_position) && <span className="badge glass">{positionShort(p.sex_position)}</span>}
       </div>
       <div className="pcard-info">
         <div className="pcard-name">

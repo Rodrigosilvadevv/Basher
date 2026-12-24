@@ -43,7 +43,8 @@ const TAB_ROUTES = ['/', '/mapa', '/agora', '/chats', '/perfil'];
 function Router({ children }) {
   const last = useApp.getState().lastRoute;
   if (env.ROUTER === 'memory') {
-    return <MemoryRouter initialEntries={[TAB_ROUTES.includes(last) ? last : '/']}>{children}</MemoryRouter>;
+    // o app sempre abre no mapa de saúde (comunidade e saúde primeiro)
+    return <MemoryRouter initialEntries={['/mapa']}>{children}</MemoryRouter>;
   }
   return <BrowserRouter>{children}</BrowserRouter>;
 }
@@ -79,6 +80,9 @@ function useLiveApp() {
   const setUnread = useApp((s) => s.setUnread);
   const setStatus = useApp((s) => s.setStatus);
   const setLocked = useApp((s) => s.setLocked);
+
+  // cada vez que o app abre, a pessoa começa fora do mapa; ela escolhe aparecer ao abrir o Mapa
+  useEffect(() => { api.updatePrivate?.({ hide_distance: true }).catch?.(() => {}); }, []);
 
   // localização a cada 5 min e ao voltar para o app
   useEffect(() => {
@@ -175,10 +179,9 @@ function useLiveApp() {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [setLocked]);
 
-  // restaura a última aba ao abrir o app
+  // ao abrir o app, começa no mapa de saúde
   useEffect(() => {
-    const last = useApp.getState().lastRoute;
-    if (loc.pathname === '/' && TAB_ROUTES.includes(last) && last !== '/') nav(last, { replace: true });
+    if (loc.pathname === '/') nav('/mapa', { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // registra Push (Web PWA ou APNs nativo iOS)

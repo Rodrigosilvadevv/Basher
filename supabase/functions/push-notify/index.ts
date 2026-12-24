@@ -235,9 +235,12 @@ Deno.serve(async (req) => {
 
   // quem está chamando precisa estar logado
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  const { data: auth } = await sb.auth.getUser(jwt);
+  const { data: auth, error: authErr } = await sb.auth.getUser(jwt);
   const caller = auth?.user?.id;
-  if (!caller) return json({ error: "AUTH_REQUIRED" }, 401);
+  if (!caller) {
+    console.warn("[push] AUTH_REQUIRED", authErr?.message || "sem usuário", jwt ? "com token" : "sem token");
+    return json({ error: "AUTH_REQUIRED", detail: authErr?.message || null }, 401);
+  }
 
   const { user_id, title = "Basher", body = "Nova mensagem", url = "/", conversation_id, kind = "message", call_id, call_kind } =
     await req.json().catch(() => ({}));
@@ -281,3 +284,4 @@ Deno.serve(async (req) => {
   console.log("[push]", { kind, user_id, tokens: tokens.length, sent });
   return json({ sent, tokens: tokens.length });
 });
+

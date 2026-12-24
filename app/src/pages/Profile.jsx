@@ -98,7 +98,6 @@ export default function Profile() {
           </button>
           <h1>{p.display_name}{age ? <span className="age">{age}</span> : null}{p.verified_at && <BadgeCheck size={22} className="verified-badge" aria-label="Verificado" />}</h1>
           <div className="row" style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 6 }}>
-            {positionLabel(p.sex_position) && <span className="badge glass">{positionLabel(p.sex_position)}</span>}
             {status?.is_pro && <span className="badge pro"><Crown />PRO</span>}
           </div>
           {p.status_text && <p className="muted small" style={{ marginTop: 8 }}>“{p.status_text}”</p>}
