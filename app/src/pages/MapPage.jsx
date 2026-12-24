@@ -284,7 +284,7 @@ export default function MapPage() {
           aria-pressed={onMap} onClick={() => toggleOnMap(!onMap)}>
           {onMap ? 'Perfil ativo no mapa' : 'Ativar perfil no mapa'}
         </button>
-        {onMap && <div className="tiny" style={{ marginTop: 4, color: '#fff', opacity: 0.85, textShadow: '0 1px 2px #000' }}>
+        {onMap && <div style={{ marginTop: 6, padding: '5px 9px', fontSize: 11, lineHeight: 1.3, color: '#fff', background: 'rgba(30,22,48,0.35)', backdropFilter: 'blur(16px) saturate(160%)', WebkitBackdropFilter: 'blur(16px) saturate(160%)', border: '1px solid rgba(255,255,255,0.18)', borderRadius: 12 }}>
           Seu perfil fica ativo só enquanto você estiver online ou com o app em segundo plano.</div>}
       </div>
 

@@ -31,7 +31,7 @@ function ProfileCard({ p, vibe, index = 0 }) {
           {p.ambassador && <span title="Embaixador Basher" aria-label="Embaixador Basher" style={{ marginLeft: 3 }}>⭐</span>}
           {p.age && <span>{p.age}</span>}
         </div>
-        <div className="pcard-dist num">{dist || <><EyeOff size={11} /> oculto</>}</div>
+        <div className="pcard-dist num">{dist || <><EyeOff size={11} /> mapa off</>}</div>
       </div>
     </Link>
   );
