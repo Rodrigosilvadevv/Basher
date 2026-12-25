@@ -20,6 +20,7 @@ import { SafeDateSheet } from '../components/SafeDate';
 import { tap } from '../lib/haptics';
 import { SwitchRow } from '../components/Switch';
 import { startCall, useCall } from '../lib/calls';
+import '../styles/chatReply.css';
 
 const dayLabel = (d) => {
   const x = new Date(d);
@@ -52,6 +53,8 @@ export default function ChatRoom() {
   const sub = useRef(null);
   const lastTyping = useRef(0);
   const press = useRef(null);
+  const swipe = useRef(null);
+  const [replyTo, setReplyTo] = useState(null); // mensagem sendo respondida
 
   const myId = me?.id;
   const other = conv?.other;
@@ -108,8 +111,9 @@ export default function ChatRoom() {
     if (!body || sending) return;
     setSending(true);
     setDraft(id, '');
+    const r = replyTo; setReplyTo(null);
     try {
-      const m = await api.send(id, { kind: 'text', body });
+      const m = await api.send(id, { kind: 'text', body, meta: r ? { reply: replyDataOf(r) } : {} });
       setMsgs((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
       sub.current?.typing({ user_id: myId, typing: false });
     } catch (e) {
@@ -121,8 +125,9 @@ export default function ChatRoom() {
   };
   const sendImage = async (file) => {
     setSending(true);
+    const r = replyTo; setReplyTo(null);
     try {
-      const m = await api.sendImage(id, file);
+      const m = await api.sendImage(id, file, r ? { reply: replyDataOf(r) } : {});
       setMsgs((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
     } catch (e) {
       toast(errorMessage(e), 'error');
@@ -157,6 +162,39 @@ export default function ChatRoom() {
     press.current = setTimeout(() => { tap('Medium'); setActionMsg(m); }, 450);
   };
   const endPress = () => clearTimeout(press.current);
+
+  // --- arrastar para responder ---
+  const replyNameOf = (m) => (m.sender_id === myId ? 'você' : (members[m.sender_id]?.display_name || other?.display_name || 'mensagem'));
+  const previewOf = (m) => (m.kind === 'image' ? 'Foto' : m.kind === 'album' ? 'Álbum privado' : m.kind === 'location' ? 'Localização aproximada' : m.kind === 'tap' ? 'Faísca' : (m.body || 'Mensagem'));
+  const replyDataOf = (m) => ({ id: m.id, name: replyNameOf(m), text: previewOf(m).slice(0, 140) });
+  const onRowTouchStart = (e, m) => {
+    startPress(m);
+    const t = e.touches[0];
+    swipe.current = { x: t.clientX, y: t.clientY, m, el: e.currentTarget, active: false, hit: false };
+  };
+  const onRowTouchMove = (e) => {
+    const sw = swipe.current;
+    if (!sw) { endPress(); return; }
+    const t = e.touches[0];
+    const dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+    if (!sw.active) {
+      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) { sw.active = true; endPress(); }
+      else if (Math.abs(dy) > 10) { endPress(); swipe.current = null; return; }
+      else return;
+    }
+    const mine = sw.m.sender_id === myId;
+    const d = Math.max(0, Math.min(72, mine ? -dx : dx)); // responde arrastando pro lado do centro
+    sw.el.style.transform = `translateX(${mine ? -d : d}px)`;
+    if (d >= 56 && !sw.hit) { sw.hit = true; tap('Light'); }
+    if (d < 56) sw.hit = false;
+  };
+  const onRowTouchEnd = () => {
+    endPress();
+    const sw = swipe.current; swipe.current = null;
+    if (!sw) return;
+    if (sw.el) sw.el.style.transform = '';
+    if (sw.hit && !sw.m.deleted_at && sw.m.kind !== 'system') setReplyTo(sw.m);
+  };
 
   const block = async () => {
     await api.block(other.id).catch(() => {});
@@ -252,13 +290,16 @@ export default function ChatRoom() {
                     <div className="sys-msg">{m.body}</div>
                   ) : (
                     <div className={`msg-row ${mine ? 'mine' : ''}`}
-                      onTouchStart={() => startPress(m)} onTouchEnd={endPress} onTouchMove={endPress}
+                      onTouchStart={(e) => onRowTouchStart(e, m)} onTouchEnd={onRowTouchEnd} onTouchMove={onRowTouchMove}
                       onContextMenu={(e) => { if (mine && !m.deleted_at) { e.preventDefault(); setActionMsg(m); } }}>
                       {conv.is_group && !mine && (
                         <div style={{ width: 28 }}>{showName && <Avatar src={sender?.avatar_url} name={sender?.display_name} size={28} />}</div>
                       )}
                       <div className="msg-col">
                         {showName && <span className="msg-name">{sender?.display_name}</span>}
+                        {m.meta?.reply && (
+                          <div className="msg-quote"><b>{m.meta.reply.name}</b><span className="ellipsis">{m.meta.reply.text}</span></div>
+                        )}
                         <MessageBody m={m} mine={mine} myId={myId} other={other}
                           onOpenAlbum={(x) => setViewer(x)} onZoom={setZoomImg} onShareAlbum={() => setSheet('album')} />
                         <span className="msg-time">
@@ -287,6 +328,15 @@ export default function ChatRoom() {
         {!draft && !conv.is_group && (
           <div className="quick hscroll">
             {QUICK_REPLIES.map((q) => <button key={q} className="chip static" onClick={() => send(q)}>{q}</button>)}
+          </div>
+        )}
+        {replyTo && (
+          <div className="reply-preview">
+            <div className="grow" style={{ minWidth: 0 }}>
+              <small>Respondendo {replyNameOf(replyTo)}</small>
+              <span className="ellipsis">{previewOf(replyTo)}</span>
+            </div>
+            <button className="icon-btn" onClick={() => setReplyTo(null)} aria-label="Cancelar resposta"><X size={18} /></button>
           </div>
         )}
         <div className="composer-row">

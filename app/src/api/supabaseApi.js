@@ -414,10 +414,10 @@ export const api = {
     notifyOthers(convId, me, message).catch((e) => console.warn('[push] notifyOthers falhou', e));
     return message;
   },
-  async sendImage(convId, file) {
+  async sendImage(convId, file, extraMeta = {}) {
     const path = `${convId}/${newId()}.jpg`;
     await uploadTo('chat', path, file, { max: 1280 });
-    return api.send(convId, { kind: 'image', meta: { path } });
+    return api.send(convId, { kind: 'image', meta: { path, ...extraMeta } });
   },
   async unsend(messageId) {
     unwrap(await supabase.rpc('unsend_message', { p_message: messageId }));
