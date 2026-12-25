@@ -1,0 +1,29 @@
+.tour-overlay {
+  position: fixed; inset: 0; z-index: 4000;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(7, 5, 11, 0.72);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  padding: 16px;
+}
+.tour-card {
+  width: 100%; max-width: 420px;
+  background: #140b1e;
+  border: 1px solid rgba(196, 166, 255, 0.25);
+  border-radius: 20px;
+  padding: 26px 20px 20px;
+  text-align: center;
+  animation: tourRise 0.25s ease;
+}
+@keyframes tourRise { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.tour-icon {
+  width: 68px; height: 68px; margin: 0 auto 14px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 20px; color: #c4a6ff;
+  background: rgba(196, 166, 255, 0.14);
+}
+.tour-card h2 { font-size: 20px; margin: 0 0 8px; }
+.tour-card p { color: rgba(255,255,255,0.75); font-size: 15px; line-height: 1.45; margin: 0 0 18px; }
+.tour-dots { display: flex; gap: 6px; justify-content: center; margin-bottom: 18px; }
+.tour-dots span { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.25); }
+.tour-dots span.on { background: #c4a6ff; width: 20px; border-radius: 4px; }
+.tour-actions { display: flex; gap: 10px; }

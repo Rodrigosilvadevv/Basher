@@ -394,7 +394,7 @@ export const api = {
     const conv = unwrap(await supabase.from('conversations').select('*').eq('id', convId).single());
     const members = unwrap(
       await supabase.from('conversation_members')
-        .select('role,user_id,muted,calls_enabled,profile:profiles(id,display_name,avatar_url,last_active)')
+        .select('role,user_id,muted,muted_until,calls_enabled,profile:profiles(id,display_name,avatar_url,last_active)')
         .eq('conversation_id', convId),
     );
     const other = conv.is_group ? null : members.find((m) => m.user_id !== me)?.profile;
@@ -418,6 +418,11 @@ export const api = {
     const path = `${convId}/${newId()}.jpg`;
     await uploadTo('chat', path, file, { max: 1280 });
     return api.send(convId, { kind: 'image', meta: { path, ...extraMeta } });
+  },
+  async sendAudio(convId, blob, durationSec) {
+    const path = `${convId}/${newId()}.webm`;
+    unwrap(await supabase.storage.from('chat').upload(path, blob, { contentType: blob.type || 'audio/webm', upsert: false, cacheControl: '31536000' }));
+    return api.send(convId, { kind: 'audio', meta: { path, dur: Math.round(durationSec || 0) } });
   },
   async unsend(messageId) {
     unwrap(await supabase.rpc('unsend_message', { p_message: messageId }));
@@ -470,6 +475,12 @@ export const api = {
   },
   async addGroupMembers(convId, ids) {
     return unwrap(await supabase.rpc('add_group_members', { p_conv: convId, p_members: ids }));
+  },
+  async muteGroupMember(convId, userId, minutes) {
+    unwrap(await supabase.rpc('mute_group_member', { p_conv: convId, p_user: userId, p_minutes: minutes }));
+  },
+  async modDeleteMessage(messageId) {
+    unwrap(await supabase.rpc('mod_delete_message', { p_message: messageId }));
   },
   async setGroupRole(convId, userId, role) {
     unwrap(await supabase.rpc('set_group_role', { p_conv: convId, p_user: userId, p_role: role }));
@@ -749,9 +760,9 @@ export const api = {
 };
 
 async function hydrateImages(rows) {
-  const paths = rows.filter((r) => r.kind === 'image' && r.meta?.path && !r.deleted_at).map((r) => r.meta.path);
+  const paths = rows.filter((r) => (r.kind === 'image' || r.kind === 'audio') && r.meta?.path && !r.deleted_at).map((r) => r.meta.path);
   if (!paths.length) return rows;
   const urls = await signed('chat', paths);
   const map = Object.fromEntries(paths.map((p, i) => [p, urls[i]]));
-  return rows.map((r) => (r.kind === 'image' && r.meta?.path ? { ...r, meta: { ...r.meta, url: map[r.meta.path] } } : r));
+  return rows.map((r) => ((r.kind === 'image' || r.kind === 'audio') && r.meta?.path ? { ...r, meta: { ...r.meta, url: map[r.meta.path] } } : r));
 }

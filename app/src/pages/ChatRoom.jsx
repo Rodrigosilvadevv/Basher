@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   LockKeyhole, ShieldCheck, Ellipsis, ImagePlus, Send, MapPin, KeyRound, UserRound, BellOff, Ban, Flag,
-  Copy, LogOut, UsersRound, Trash2, X, Phone, Video, Check, CheckCheck, Pencil,
+  Copy, LogOut, UsersRound, Trash2, X, Phone, Video, Check, CheckCheck, Pencil, Clock, Mic,
 } from 'lucide-react';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
@@ -53,6 +53,8 @@ export default function ChatRoom() {
   const sub = useRef(null);
   const lastTyping = useRef(0);
   const press = useRef(null);
+  const rec = useRef(null); const chunks = useRef([]); const recStart = useRef(0); const cancelRec = useRef(false);
+  const [recording, setRecording] = useState(false);
   const swipe = useRef(null);
   const [replyTo, setReplyTo] = useState(null); // mensagem sendo respondida
   const [groupReqs, setGroupReqs] = useState([]); // pedidos pendentes (grupo global)
@@ -65,6 +67,7 @@ export default function ChatRoom() {
   const members = useMemo(() => Object.fromEntries((conv?.members || []).map((m) => [m.user_id, m.profile])), [conv]);
   const rolesById = useMemo(() => Object.fromEntries((conv?.members || []).map((m) => [m.user_id, m.role])), [conv]);
   const roleTag = (r) => (r === 'owner' ? 'Criador' : r === 'admin' ? 'Admin' : r === 'moderator' ? 'Moderador' : null);
+  const canModerate = conv && ['owner', 'admin', 'moderator'].includes(conv.myRole);
 
   useEffect(() => {
     let alive = true;
@@ -149,6 +152,27 @@ export default function ChatRoom() {
     const m = await api.send(id, { kind: 'location', body: 'Localização aproximada', meta: { lat: +coords.lat.toFixed(3), lng: +coords.lng.toFixed(3) } }).catch((e) => toast(errorMessage(e), 'error'));
     if (m) setMsgs((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
   };
+  const startRec = async () => {
+    if (recording) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream);
+      chunks.current = [];
+      mr.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunks.current, { type: mr.mimeType || 'audio/webm' });
+        const dur = (Date.now() - recStart.current) / 1000;
+        if (cancelRec.current || dur < 1) { cancelRec.current = false; return; }
+        setSending(true);
+        try { const m = await api.sendAudio(id, blob, dur); setMsgs((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m])); }
+        catch (e) { toast(errorMessage(e), 'error'); }
+        finally { setSending(false); }
+      };
+      recStart.current = Date.now(); cancelRec.current = false; mr.start(); rec.current = mr; setRecording(true); tap('Light');
+    } catch { toast('Não consegui acessar o microfone', 'error'); }
+  };
+  const stopRec = (cancel) => { cancelRec.current = cancel; try { rec.current?.stop(); } catch { /* já parou */ } setRecording(false); };
   const onInput = (v) => {
     setDraft(id, v);
     if (Date.now() - lastTyping.current > 2000) {
@@ -166,7 +190,8 @@ export default function ChatRoom() {
     }
   };
   const startPress = (m) => {
-    if (m.sender_id !== myId || m.deleted_at || m.kind === 'system') return;
+    const canOpen = m.sender_id === myId || (conv?.is_group && ['owner', 'admin', 'moderator'].includes(conv?.myRole));
+    if (!canOpen || m.deleted_at || m.kind === 'system') return;
     press.current = setTimeout(() => { tap('Medium'); setActionMsg(m); }, 450);
   };
   const endPress = () => clearTimeout(press.current);
@@ -261,6 +286,19 @@ export default function ChatRoom() {
     try { await api.setGroupRole(id, userId, role); setConv(await api.conversation(id)); toast(role === 'moderator' ? 'Agora é moderador' : 'Moderador removido', 'success'); }
     catch (e) { toast(errorMessage(e), 'error'); }
   };
+  const muteMember = async (m) => {
+    const muted = m.muted_until && new Date(m.muted_until) > new Date();
+    try {
+      await api.muteGroupMember(id, m.user_id, muted ? 0 : 60); // 60 min; tocar de novo libera
+      setConv(await api.conversation(id));
+      toast(muted ? 'Liberado' : 'Silenciado por 1 hora', 'success');
+    } catch (e) { toast(errorMessage(e), 'error'); }
+  };
+  const modDelete = async (m) => {
+    setActionMsg(null);
+    try { await api.modDeleteMessage(m.id); setMsgs((prev) => prev.map((x) => (x.id === m.id ? { ...x, deleted_at: new Date().toISOString(), body: '', meta: {} } : x))); }
+    catch (e) { toast(errorMessage(e), 'error'); }
+  };
 
   if (!conv) {
     return (
@@ -325,7 +363,7 @@ export default function ChatRoom() {
                   ) : (
                     <div className={`msg-row ${mine ? 'mine' : ''}`}
                       onTouchStart={(e) => onRowTouchStart(e, m)} onTouchEnd={onRowTouchEnd} onTouchMove={onRowTouchMove}
-                      onContextMenu={(e) => { if (mine && !m.deleted_at) { e.preventDefault(); setActionMsg(m); } }}>
+                      onContextMenu={(e) => { if (!m.deleted_at && (mine || canModerate)) { e.preventDefault(); setActionMsg(m); } }}>
                       {conv.is_group && !mine && (
                         <div style={{ width: 28 }}>{showName && <Avatar src={sender?.avatar_url} name={sender?.display_name} size={28} />}</div>
                       )}
@@ -373,21 +411,31 @@ export default function ChatRoom() {
             <button className="icon-btn" onClick={() => setReplyTo(null)} aria-label="Cancelar resposta"><X size={18} /></button>
           </div>
         )}
-        <div className="composer-row">
-          <FilePick className="icon-btn" onFiles={sendImage} ariaLabel="Enviar foto"><ImagePlus size={22} /></FilePick>
-          {!conv.is_group && <button className="icon-btn" onClick={() => setSheet('album')} aria-label="Enviar álbum privado"><LockKeyhole size={21} /></button>}
-          {!conv.is_group && <button className="icon-btn" onClick={sendLocation} aria-label="Enviar localização aproximada"><MapPin size={21} /></button>}
-          <textarea
-            className="composer-input"
-            rows={1}
-            value={draft}
-            placeholder="Mensagem"
-            onChange={(e) => onInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-            maxLength={4000}
-          />
-          <button className="send-btn" onClick={() => send()} disabled={!draft.trim() || sending} aria-label="Enviar"><Send size={19} /></button>
-        </div>
+        {recording ? (
+          <div className="composer-row recording">
+            <button className="icon-btn" onClick={() => stopRec(true)} aria-label="Cancelar áudio"><Trash2 size={21} color="#f87171" /></button>
+            <span className="rec-dot" /> <span className="grow small">Gravando áudio…</span>
+            <button className="send-btn" onClick={() => stopRec(false)} aria-label="Enviar áudio"><Send size={19} /></button>
+          </div>
+        ) : (
+          <div className="composer-row">
+            <FilePick className="icon-btn" onFiles={sendImage} ariaLabel="Enviar foto"><ImagePlus size={22} /></FilePick>
+            {!conv.is_group && <button className="icon-btn" onClick={() => setSheet('album')} aria-label="Enviar álbum privado"><LockKeyhole size={21} /></button>}
+            {!conv.is_group && <button className="icon-btn" onClick={sendLocation} aria-label="Enviar localização aproximada"><MapPin size={21} /></button>}
+            <textarea
+              className="composer-input"
+              rows={1}
+              value={draft}
+              placeholder="Mensagem"
+              onChange={(e) => onInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
+              maxLength={4000}
+            />
+            {draft.trim()
+              ? <button className="send-btn" onClick={() => send()} disabled={sending} aria-label="Enviar"><Send size={19} /></button>
+              : <button className="send-btn" onClick={startRec} aria-label="Gravar áudio"><Mic size={19} /></button>}
+          </div>
+        )}
       </footer>
 
       {!conv.is_group && (
@@ -469,6 +517,9 @@ export default function ChatRoom() {
                   <button className="icon-btn" aria-label={m.role === 'moderator' ? 'Tirar moderador' : 'Tornar moderador'} title={m.role === 'moderator' ? 'Tirar moderador' : 'Tornar moderador'} onClick={() => setMemberRole(m.user_id, m.role === 'moderator' ? 'member' : 'moderator')}><ShieldCheck size={17} color={m.role === 'moderator' ? '#5cffb0' : undefined} /></button>
                 )}
                 {['owner', 'admin', 'moderator'].includes(conv.myRole) && m.user_id !== myId && m.role !== 'owner' && !(conv.myRole === 'moderator' && ['admin', 'moderator'].includes(m.role)) && (
+                  <button className="icon-btn" aria-label="Silenciar" title={m.muted_until && new Date(m.muted_until) > new Date() ? 'Liberar' : 'Silenciar 1h'} onClick={() => muteMember(m)}><Clock size={17} color={m.muted_until && new Date(m.muted_until) > new Date() ? '#f87171' : undefined} /></button>
+                )}
+                {['owner', 'admin', 'moderator'].includes(conv.myRole) && m.user_id !== myId && m.role !== 'owner' && !(conv.myRole === 'moderator' && ['admin', 'moderator'].includes(m.role)) && (
                   <button className="icon-btn" aria-label="Remover" onClick={async () => { try { await api.removeGroupMember(id, m.user_id); setConv(await api.conversation(id)); } catch (e) { toast(errorMessage(e), 'error'); } }}><X size={18} /></button>
                 )}
               </div>
@@ -491,7 +542,9 @@ export default function ChatRoom() {
       <Sheet open={!!actionMsg} onClose={() => setActionMsg(null)}>
         <div className="list">
           {actionMsg?.kind === 'text' && <button className="list-item" onClick={() => { navigator.clipboard?.writeText(actionMsg.body).catch(() => {}); setActionMsg(null); toast('Copiado'); }}><Copy /><span className="txt">Copiar</span></button>}
-          <button className="list-item danger" onClick={() => unsend(actionMsg)}><Trash2 /><span className="txt">Apagar para todos</span></button>
+          {actionMsg?.sender_id === myId
+            ? <button className="list-item danger" onClick={() => unsend(actionMsg)}><Trash2 /><span className="txt">Apagar para todos</span></button>
+            : canModerate && <button className="list-item danger" onClick={() => modDelete(actionMsg)}><Trash2 /><span className="txt">Apagar (moderação)</span></button>}
         </div>
       </Sheet>
 
@@ -548,6 +601,12 @@ function MessageBody({ m, mine, myId, other, onOpenAlbum, onZoom, onShareAlbum }
         <a className="bubble loc-card" href={`https://maps.google.com/?q=${m.meta?.lat},${m.meta?.lng}`} target="_blank" rel="noreferrer">
           <MapPin size={18} /><span><b>Localização aproximada</b><small>Abrir no mapa</small></span>
         </a>
+      );
+    case 'audio':
+      return (
+        <div className="bubble audio-bubble">
+          {m.meta?.url ? <audio controls preload="none" src={m.meta.url} /> : <span className="spinner" />}
+        </div>
       );
     case 'tap':
       return <div className="bubble">⚡ Faísca</div>;

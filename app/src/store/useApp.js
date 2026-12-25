@@ -69,6 +69,8 @@ export const useApp = create(
       setFeedTab: (feedTab) => set({ feedTab }),
       chatsTab: 'messages',
       setChatsTab: (chatsTab) => set({ chatsTab }),
+      tourSeen: false, // tour de boas-vindas já visto
+      setTourSeen: (v = true) => set({ tourSeen: v }),
       pinnedConvs: [], // conversas fixadas no topo (por aparelho)
       togglePin: (id) => set({ pinnedConvs: get().pinnedConvs.includes(id) ? get().pinnedConvs.filter((x) => x !== id) : [id, ...get().pinnedConvs] }),
       lastRoute: '/',
@@ -111,6 +113,7 @@ export const useApp = create(
         feedTab: s.feedTab,
         chatsTab: s.chatsTab,
         pinnedConvs: s.pinnedConvs,
+        tourSeen: s.tourSeen,
         lastRoute: s.lastRoute,
         trustedContact: s.trustedContact,
         safeDate: s.safeDate,
