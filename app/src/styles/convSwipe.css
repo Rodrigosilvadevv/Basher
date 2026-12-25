@@ -1,0 +1,29 @@
+/* Arrastar a conversa para o lado revela Silenciar e Fixar (estilo WhatsApp) */
+.conv-swipe { position: relative; overflow: hidden; }
+.conv-swipe-actions {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  display: flex;
+  z-index: 0;
+}
+.conv-swipe .conv {
+  position: relative;
+  z-index: 1;
+  background: #140b1e; /* cobre os botões quando fechado */
+  transition: transform 0.2s ease;
+  width: 100%;
+}
+.cs-act {
+  width: 75px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: #fff;
+  font-size: 11px;
+  border: 0;
+}
+.cs-act small { font-size: 11px; }
+.cs-act.mute { background: #6b5b8a; }
+.cs-act.pin { background: #0f766e; }

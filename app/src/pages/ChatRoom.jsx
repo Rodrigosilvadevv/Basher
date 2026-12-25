@@ -55,6 +55,7 @@ export default function ChatRoom() {
   const press = useRef(null);
   const swipe = useRef(null);
   const [replyTo, setReplyTo] = useState(null); // mensagem sendo respondida
+  const [groupReqs, setGroupReqs] = useState([]); // pedidos pendentes (grupo global)
 
   const myId = me?.id;
   const other = conv?.other;
@@ -105,6 +106,8 @@ export default function ChatRoom() {
     const el = list.current;
     if (el) requestAnimationFrame(() => (el.scrollTop = el.scrollHeight));
   }, [msgs?.length, typing]);
+
+  useEffect(() => { if (sheet === 'group') loadReqs(); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = async (text = draft) => {
     const body = text.trim();
@@ -226,6 +229,19 @@ export default function ChatRoom() {
   const leave = async () => {
     await api.leaveConversation(id);
     nav('/chats', { replace: true });
+  };
+
+  const isGroupAdmin = conv && ['owner', 'admin'].includes(conv.myRole);
+  const loadReqs = async () => {
+    if (!conv?.is_public || !isGroupAdmin) return;
+    try { setGroupReqs(await api.groupRequests(id)); } catch { /* sem permissão */ }
+  };
+  const reviewReq = async (userId, approve) => {
+    try {
+      await api.reviewJoinRequest(id, userId, approve);
+      setGroupReqs((r) => r.filter((x) => x.user_id !== userId));
+      if (approve) { setConv(await api.conversation(id)); toast('Aprovado', 'success'); }
+    } catch (e) { toast(errorMessage(e), 'error'); }
   };
 
   if (!conv) {
@@ -390,6 +406,21 @@ export default function ChatRoom() {
             <SwitchRow icon={<BellOff size={20} color="#c4a6ff" />} title="Silenciar grupo" on={conv.muted} onChange={toggleMute} />
             <SwitchRow icon={<Phone size={20} color="#c4a6ff" />} title="Receber ligações do grupo" on={conv.calls_enabled} onChange={toggleCalls} />
           </div>
+          {conv.is_public && isGroupAdmin && groupReqs.length > 0 && (
+            <>
+              <div className="section-title" style={{ marginTop: 20 }}>Pedidos para entrar <span className="badge vibe" style={{ marginLeft: 4 }}>{groupReqs.length}</span></div>
+              <div className="list">
+                {groupReqs.map((r) => (
+                  <div key={r.user_id} className="list-item">
+                    <Avatar src={r.avatar_url} name={r.display_name} size={36} />
+                    <span className="txt grow">{r.display_name}</span>
+                    <button className="btn btn-sm btn-glass" onClick={() => reviewReq(r.user_id, false)}>Recusar</button>
+                    <button className="btn btn-sm btn-primary" onClick={() => reviewReq(r.user_id, true)}>Aprovar</button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
           <div className="section-title" style={{ marginTop: 20 }}>{conv.members.length} membros <span className="faint small" style={{ fontWeight: 500 }}>· sem limite</span></div>
           <div className="list">
             {conv.members.map((m) => (

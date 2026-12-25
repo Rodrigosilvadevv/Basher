@@ -244,6 +244,36 @@ Deno.serve(async (req) => {
 
   const { user_id, title = "Basher", body = "Nova mensagem", url = "/", conversation_id, kind = "message", call_id, call_kind } =
     await req.json().catch(() => ({}));
+
+  const m: Msg = { title: String(title).slice(0, 80), body: String(body).slice(0, 180), url, kind, conversation_id, call_id, call_kind };
+
+  // envia para um usuário específico (todos os aparelhos/inscrições dele)
+  async function sendToUser(uid: string): Promise<number> {
+    let s = 0;
+    const { data: allTokens } = await sb.from("push_tokens").select("token,platform").eq("user_id", uid);
+    const hasVoip = kind === "call" && !!call_id && (allTokens ?? []).some((t) => t.platform === "ios_voip");
+    const tokens = (allTokens ?? []).filter((t) =>
+      t.platform === "ios_voip" ? hasVoip : t.platform === "ios" ? !hasVoip : true);
+    await Promise.all(tokens.map(async ({ token, platform }) => {
+      const res = platform === "android" ? await sendFcm(token, m) : await sendApns(token, m, platform === "ios_voip");
+      if (res === "ok") s++;
+      if (res === "gone") await sb.from("push_tokens").delete().eq("user_id", uid).eq("token", token);
+    }));
+    const { data: subs } = await sb.from("push_subscriptions").select("subscription").eq("user_id", uid);
+    await Promise.all((subs ?? []).map(async ({ subscription }) => { if (await sendWebPush(subscription, m)) s++; }));
+    return s;
+  }
+
+  // aviso para administradores (ex.: nova denúncia). Qualquer usuário logado pode disparar,
+  // mas o texto é fixo e só vai para os admins — nenhum dado sensível é exposto a quem chama.
+  if (kind === "admin_report" || kind === "admin") {
+    const { data: admins } = await sb.from("app_admins").select("user_id");
+    let sent = 0;
+    for (const a of admins ?? []) { if (a.user_id !== caller) sent += await sendToUser(a.user_id); }
+    console.log("[push] admin_report", { admins: admins?.length ?? 0, sent });
+    return json({ sent, admins: admins?.length ?? 0 });
+  }
+
   if (!user_id) return json({ error: "user_id required" }, 400);
   if (user_id === caller) return json({ sent: 0 });
 
@@ -262,26 +292,8 @@ Deno.serve(async (req) => {
     if (kind === "call" ? !target.calls_enabled : target.muted) return json({ sent: 0, skipped: "muted" });
   }
 
-  const m: Msg = { title: String(title).slice(0, 80), body: String(body).slice(0, 180), url, kind, conversation_id, call_id, call_kind };
-  let sent = 0;
-
-  const { data: allTokens, error: tErr } = await sb.from("push_tokens").select("token,platform").eq("user_id", user_id);
-  if (tErr) console.error("[push] tokens:", tErr.message);
-  // ligação no iPhone: se tiver token VoIP, toca pelo CallKit e não manda a notificação comum
-  const hasVoip = kind === "call" && !!call_id && (allTokens ?? []).some((t) => t.platform === "ios_voip");
-  const tokens = (allTokens ?? []).filter((t) =>
-    t.platform === "ios_voip" ? hasVoip : t.platform === "ios" ? !hasVoip : true);
-  await Promise.all(tokens.map(async ({ token, platform }) => {
-    const res = platform === "android" ? await sendFcm(token, m)
-      : await sendApns(token, m, platform === "ios_voip");
-    if (res === "ok") sent++;
-    if (res === "gone") await sb.from("push_tokens").delete().eq("user_id", user_id).eq("token", token);
-  }));
-
-  const { data: subs } = await sb.from("push_subscriptions").select("subscription").eq("user_id", user_id);
-  await Promise.all((subs ?? []).map(async ({ subscription }) => { if (await sendWebPush(subscription, m)) sent++; }));
-
-  console.log("[push]", { kind, user_id, tokens: tokens.length, sent });
-  return json({ sent, tokens: tokens.length });
+  const sent = await sendToUser(user_id);
+  console.log("[push]", { kind, user_id, sent });
+  return json({ sent });
 });
 

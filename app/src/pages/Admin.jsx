@@ -30,6 +30,7 @@ export default function Admin() {
   const [thread, setThread] = useState(null);
   const [reply, setReply] = useState('');
   const [verifs, setVerifs] = useState([]);
+  const [albums, setAlbums] = useState(null); // álbuns privados do usuário aberto (moderação)
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -96,7 +97,9 @@ export default function Admin() {
     catch (e) { toast(errorMessage(e), 'error'); }
   };
 
+  const loadAlbums = async (uid) => { try { setAlbums(await api.adminUserAlbums(uid)); } catch (e) { toast(errorMessage(e), 'error'); } };
   const open = async (id) => {
+    setAlbums(null);
     try { setUser(await api.adminUser(id)); } catch (e) { toast(errorMessage(e), 'error'); }
   };
   const act = async (action, confirmText) => {
@@ -330,6 +333,32 @@ export default function Admin() {
                     ))}
                   </div>
                 </>
+              )}
+
+              <div className="section-title">Álbuns privados</div>
+              {albums === null ? (
+                <button className="btn btn-glass btn-sm" onClick={() => loadAlbums(user.id)}><Search size={15} /> Ver álbuns privados</button>
+              ) : !albums.length ? (
+                <p className="faint small">Este usuário não tem álbuns privados.</p>
+              ) : (
+                albums.map((al) => (
+                  <div key={al.id} style={{ marginBottom: 14 }}>
+                    <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 6 }}>
+                      <b className="small grow">{al.title || 'Álbum'} <span className="faint tiny">· {al.items.length} {al.items.length === 1 ? 'item' : 'itens'}</span></b>
+                      <button className="btn btn-danger btn-sm" onClick={async () => { if (!window.confirm('Apagar este álbum inteiro?')) return; await api.adminDeleteAlbum(al.id); loadAlbums(user.id); }}><Trash2 size={14} /> Apagar álbum</button>
+                    </div>
+                    <div className="admin-photos">
+                      {al.items.map((it) => (
+                        <div key={it.id}>
+                          {it.media_type === 'video'
+                            ? <a href={it.url} target="_blank" rel="noreferrer"><video src={it.url} /></a>
+                            : <a href={it.url} target="_blank" rel="noreferrer"><img src={it.url} alt="" /></a>}
+                          <button onClick={async () => { await api.adminDeleteAlbumItem(it); loadAlbums(user.id); }} aria-label="Apagar item"><X size={14} /></button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))
               )}
 
               {(() => {

@@ -468,6 +468,22 @@ export const api = {
   async joinGroup(code) {
     return unwrap(await supabase.rpc('join_group', { p_code: code.trim() }));
   },
+  // grupos globais (descoberta por nome + aprovação do admin)
+  async createPublicGroup(title, description, limit) {
+    return unwrap(await supabase.rpc('create_public_group', { p_title: title, p_description: description || null, p_limit: limit || null }));
+  },
+  async searchPublicGroups(q) {
+    return unwrap(await supabase.rpc('search_public_groups', { p_q: q || null })) || [];
+  },
+  async requestJoinGroup(convId) {
+    return unwrap(await supabase.rpc('request_join_group', { p_conv: convId }));
+  },
+  async groupRequests(convId) {
+    return unwrap(await supabase.rpc('group_requests', { p_conv: convId })) || [];
+  },
+  async reviewJoinRequest(convId, userId, approve) {
+    unwrap(await supabase.rpc('review_join_request', { p_conv: convId, p_user: userId, p_approve: approve }));
+  },
   async leaveConversation(convId) {
     const me = await myId();
     unwrap(await supabase.from('conversation_members').delete().eq('conversation_id', convId).eq('user_id', me));
@@ -595,6 +611,22 @@ export const api = {
   async adminPromoterSave(code, name, active = true, email = null) { return unwrap(await supabase.rpc('admin_promoter_save', { p_code: code, p_name: name, p_active: active, p_email: email })); },
   async myPromoter() { const { data, error } = await supabase.rpc('my_promoter'); return error ? null : data; },
   async adminRemovePhoto(photoId) { unwrap(await supabase.rpc('admin_remove_photo', { p_photo: photoId })); },
+  async adminUserAlbums(userId) {
+    const albums = unwrap(await supabase.rpc('admin_user_albums', { p_user: userId })) || [];
+    for (const a of albums) {
+      const urls = await signed('albums', (a.items || []).map((i) => i.path));
+      a.items = (a.items || []).map((i, ix) => ({ ...i, url: urls[ix] }));
+    }
+    return albums;
+  },
+  async adminDeleteAlbumItem(item) {
+    const path = unwrap(await supabase.rpc('admin_delete_album_item', { p_item: item.id }));
+    if (path) await supabase.storage.from('albums').remove([path]).catch?.(() => {});
+  },
+  async adminDeleteAlbum(albumId) {
+    const paths = unwrap(await supabase.rpc('admin_delete_album', { p_album: albumId })) || [];
+    if (paths.length) await supabase.storage.from('albums').remove(paths).catch?.(() => {});
+  },
 
   // ---------------- Indicação Pro ----------------
   async myReferralCode() {
@@ -691,6 +723,8 @@ export const api = {
   },
   async report(userId, reason, details, block = true) {
     unwrap(await supabase.rpc('report_user', { p_user: userId, p_reason: reason, p_details: details, p_block: block }));
+    // avisa os administradores (push no iPhone deles); se falhar, a denúncia já foi registrada
+    supabase.functions.invoke('push-notify', { body: { kind: 'admin_report', title: 'Nova denúncia', body: 'Toque para revisar no painel.', url: '/admin' } }).catch(() => {});
   },
 
   // ---------------- Compras (validação no servidor) ----------------

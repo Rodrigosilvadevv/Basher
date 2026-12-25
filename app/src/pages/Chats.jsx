@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { UsersRound, MessageCircle, KeyRound, Link2, BellOff, Bell, Plus, ChevronRight } from 'lucide-react';
+import { UsersRound, MessageCircle, KeyRound, Link2, BellOff, Bell, Plus, ChevronRight, Search, Globe, Pin } from 'lucide-react';
 import { tap as haptic } from '../lib/haptics';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
@@ -12,6 +12,7 @@ import Avatar from '../components/Avatar';
 import Empty from '../components/Empty';
 import Sheet from '../components/Sheet';
 import ShareAlbumSheet from '../components/ShareAlbumSheet';
+import '../styles/convSwipe.css';
 
 export default function Chats() {
   const nav = useNavigate();
@@ -19,11 +20,18 @@ export default function Chats() {
   const setTab = useApp((s) => s.setChatsTab);
   const cache = useApp((s) => s.convCache);
   const setCache = useApp((s) => s.setConvCache);
+  const pinned = useApp((s) => s.pinnedConvs);
+  const togglePin = useApp((s) => s.togglePin);
+  const [openId, setOpenId] = useState(null);
+  const sw = useRef(null);
   const [convs, setConvs] = useState(cache);
   const [taps, setTaps] = useState(null);
   const [reqs, setReqs] = useState(null);
   const [join, setJoin] = useState(false);
   const [code, setCode] = useState('');
+  const [gq, setGq] = useState('');
+  const [groups, setGroups] = useState(null);
+  const [searching, setSearching] = useState(false);
   const [shareTo, setShareTo] = useState(null);
   const [actionConv, setActionConv] = useState(null);
   const press = useRef(null);
@@ -33,8 +41,10 @@ export default function Chats() {
     press.current = setTimeout(() => { pressed.current = true; haptic('Medium'); setActionConv(c); }, 450);
   };
   const endPress = () => clearTimeout(press.current);
+  const doPin = (c) => { setOpenId(null); togglePin(c.id); toast(pinned.includes(c.id) ? 'Desafixado' : 'Fixado no topo', 'success'); };
   const toggleMute = async (c) => {
     setActionConv(null);
+    setOpenId(null);
     try {
       await api.setMuted(c.id, !c.muted);
       const next = convs.map((x) => (x.id === c.id ? { ...x, muted: !c.muted } : x));
@@ -84,6 +94,25 @@ export default function Chats() {
       toast(errorMessage(e), 'error');
     }
   };
+  const searchGroups = async (q) => {
+    setGq(q);
+    if (!q.trim()) { setGroups(null); return; }
+    setSearching(true);
+    try { setGroups(await api.searchPublicGroups(q.trim())); }
+    catch (e) { toast(errorMessage(e), 'error'); }
+    finally { setSearching(false); }
+  };
+  const askToJoin = async (g) => {
+    if (g.is_member) { setJoin(false); nav(`/chat/${g.id}`); return; }
+    try {
+      const st = await api.requestJoinGroup(g.id);
+      if (st === 'member') { setJoin(false); nav(`/chat/${g.id}`); return; }
+      setGroups((list) => list.map((x) => (x.id === g.id ? { ...x, pending: true } : x)));
+      toast('Pedido enviado. Um admin do grupo vai aprovar.', 'success');
+    } catch (e) {
+      toast(e?.message === 'GROUP_FULL' ? 'Esse grupo está cheio.' : errorMessage(e), 'error');
+    }
+  };
   const decline = async (r) => {
     await api.declineAlbumRequest(r.id).catch(() => {});
     setReqs((x) => x.filter((y) => y.id !== r.id));
@@ -102,8 +131,8 @@ export default function Chats() {
           <span className="grow"><b>Criar grupo</b><small>Sem limite de pessoas</small></span>
         </button>
         <button className="chat-action" onClick={() => setJoin(true)}>
-          <span className="ico"><Link2 size={20} /></span>
-          <span className="grow"><b>Entrar em grupo</b><small>Com código</small></span>
+          <span className="ico"><Globe size={20} /></span>
+          <span className="grow"><b>Entrar em grupo</b><small>Procure pelo nome ou use um código</small></span>
         </button>
       </div>
       <div style={{ padding: '12px 16px 4px' }}>
@@ -119,29 +148,43 @@ export default function Chats() {
             <Empty icon={<MessageCircle />} title="Nenhuma conversa ainda" text="Mande um oi para alguém da grade ou do mapa. Quem chama primeiro leva vantagem 😉" action={<button className="btn btn-primary" onClick={() => nav('/')}>Ver quem está perto</button>} />
           ) : (
             <div className="conv-list">
-              {convs.map((c, i) => (
-                <button key={c.id} className="conv rise" style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}
-                  onClick={() => !pressed.current && nav(`/chat/${c.id}`)}
-                  onTouchStart={() => startPress(c)} onTouchEnd={endPress} onTouchMove={endPress}
-                  onContextMenu={(e) => { e.preventDefault(); setActionConv(c); }}>
-                  {c.is_group ? (
-                    <div className="group-avatar"><UsersRound size={22} /></div>
-                  ) : (
-                    <Avatar src={c.avatar_url} name={c.title} size={54} online={c.other_online} blur />
-                  )}
-                  <div className="grow conv-mid">
-                    <div className="row" style={{ gap: 6 }}>
-                      <b className="ellipsis">{c.title || 'Conversa'}</b>
-                      {c.is_group && <span className="faint tiny nowrap">· {c.member_count}</span>}
-                      {c.muted && <BellOff size={13} className="faint" />}
+              {[...convs].sort((a, b) => (pinned.includes(b.id) ? 1 : 0) - (pinned.includes(a.id) ? 1 : 0)).map((c, i) => (
+                <div key={c.id} className="conv-swipe">
+                  <div className="conv-swipe-actions">
+                    <button className="cs-act mute" onClick={() => toggleMute(c)} aria-label={c.muted ? 'Reativar' : 'Silenciar'}>{c.muted ? <Bell size={20} /> : <BellOff size={20} />}<small>{c.muted ? 'Reativar' : 'Silenciar'}</small></button>
+                    <button className="cs-act pin" onClick={() => doPin(c)} aria-label={pinned.includes(c.id) ? 'Desafixar' : 'Fixar'}><Pin size={20} /><small>{pinned.includes(c.id) ? 'Desafixar' : 'Fixar'}</small></button>
+                  </div>
+                  <button className="conv rise" style={{ animationDelay: `${Math.min(i, 12) * 25}ms`, transform: openId === c.id ? 'translateX(-150px)' : 'translateX(0)' }}
+                    onClick={() => { if (openId === c.id) { setOpenId(null); return; } if (!pressed.current) nav(`/chat/${c.id}`); }}
+                    onTouchStart={(e) => { startPress(c); sw.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, id: c.id }; }}
+                    onTouchMove={(e) => {
+                      endPress();
+                      const st = sw.current; if (!st) return;
+                      const dx = e.touches[0].clientX - st.x, dy = e.touches[0].clientY - st.y;
+                      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10) { if (dx < -40) setOpenId(c.id); else if (dx > 40) setOpenId(null); }
+                    }}
+                    onTouchEnd={endPress}
+                    onContextMenu={(e) => { e.preventDefault(); setActionConv(c); }}>
+                    {c.is_group ? (
+                      <div className="group-avatar"><UsersRound size={22} /></div>
+                    ) : (
+                      <Avatar src={c.avatar_url} name={c.title} size={54} online={c.other_online} blur />
+                    )}
+                    <div className="grow conv-mid">
+                      <div className="row" style={{ gap: 6 }}>
+                        {pinned.includes(c.id) && <Pin size={12} className="faint" style={{ transform: 'rotate(45deg)' }} />}
+                        <b className="ellipsis">{c.title || 'Conversa'}</b>
+                        {c.is_group && <span className="faint tiny nowrap">· {c.member_count}</span>}
+                        {c.muted && <BellOff size={13} className="faint" />}
+                      </div>
+                      <p className={`ellipsis small ${c.unread ? '' : 'faint'}`}>{c.last_message_preview}</p>
                     </div>
-                    <p className={`ellipsis small ${c.unread ? '' : 'faint'}`}>{c.last_message_preview}</p>
-                  </div>
-                  <div className="conv-end">
-                    <span className="tiny faint nowrap">{timeAgo(c.last_message_at)}</span>
-                    {c.unread > 0 && <span className="unread num">{c.unread}</span>}
-                  </div>
-                </button>
+                    <div className="conv-end">
+                      <span className="tiny faint nowrap">{timeAgo(c.last_message_at)}</span>
+                      {c.unread > 0 && <span className="unread num">{c.unread}</span>}
+                    </div>
+                  </button>
+                </div>
               ))}
             </div>
           )
@@ -199,11 +242,30 @@ export default function Chats() {
         </div>
       </Sheet>
 
-      <Sheet open={join} onClose={() => setJoin(false)} title="Entrar num grupo">
+      <Sheet open={join} onClose={() => setJoin(false)} title="Entrar num grupo" tall>
         <div className="col" style={{ gap: 14 }}>
-          <p className="muted small">Cole o código de convite que alguém do grupo te mandou.</p>
-          <input className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Ex.: augusta23" autoCapitalize="off" />
-          <button className="btn btn-primary btn-block" disabled={!code.trim()} onClick={doJoin}><Plus size={18} /> Entrar</button>
+          <div className="search">
+            <Search size={18} />
+            <input placeholder="Procurar grupo pelo nome" value={gq} onChange={(e) => searchGroups(e.target.value)} autoCapitalize="off" />
+          </div>
+          {searching && <div className="center" style={{ padding: 12 }}><span className="spinner" /></div>}
+          {groups && (
+            <div className="list">
+              {!groups.length && <div className="list-item faint">Nenhum grupo encontrado</div>}
+              {groups.map((g) => (
+                <div key={g.id} className="list-item">
+                  <div className="group-avatar sm"><UsersRound size={18} /></div>
+                  <span className="txt"><b className="ellipsis">{g.title}</b><small>{g.member_count} {g.member_count === 1 ? 'pessoa' : 'pessoas'}{g.member_limit ? ` · limite ${g.member_limit}` : ''}</small></span>
+                  <button className="btn btn-sm btn-glass" disabled={g.pending} onClick={() => askToJoin(g)}>
+                    {g.is_member ? 'Abrir' : g.pending ? 'Pedido enviado' : 'Pedir para entrar'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="section-title" style={{ marginTop: 4 }}>Tem um código?</div>
+          <input className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Código de convite (ex.: augusta23)" autoCapitalize="off" />
+          <button className="btn btn-primary btn-block" disabled={!code.trim()} onClick={doJoin}><Plus size={18} /> Entrar com código</button>
         </div>
       </Sheet>
       <ShareAlbumSheet open={!!shareTo} onClose={() => setShareTo(null)} toId={shareTo?.requester_id} toName={shareTo?.display_name} onShared={load} />

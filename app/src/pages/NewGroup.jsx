@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Crown, Infinity as InfinityIcon, Search, UsersRound } from 'lucide-react';
+import { Check, Crown, Infinity as InfinityIcon, Search, UsersRound, Globe } from 'lucide-react';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
 import { errorMessage } from '../lib/errors';
@@ -21,6 +21,7 @@ export default function NewGroup() {
   const [sel, setSel] = useState([]);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const [isGlobal, setIsGlobal] = useState(false);
   const [price, setPrice] = useState(PRODUCTS.group.fallbackPrice);
 
   useEffect(() => {
@@ -44,12 +45,18 @@ export default function NewGroup() {
   const toggle = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   const create = async () => {
+    if (isGlobal && !status?.is_pro) { nav('/pro?motivo=grupos'); return; }
     setBusy(true);
     try {
-      if (!free && credits <= 0) {
-        setStatus(await buy('group', me.id));
+      let id;
+      if (isGlobal) {
+        id = await api.createPublicGroup(title.trim(), desc.trim(), null);
+      } else {
+        if (!free && credits <= 0) {
+          setStatus(await buy('group', me.id));
+        }
+        id = await api.createGroup(title.trim(), sel, desc.trim());
       }
-      const id = await api.createGroup(title.trim(), sel, desc.trim());
       setStatus(await api.myStatus());
       toast('Grupo criado 🎉', 'success');
       nav(`/chat/${id}`, { replace: true });
@@ -73,6 +80,11 @@ export default function NewGroup() {
             <input className="input grow" placeholder="Nome do grupo" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} />
           </div>
           <input className="input" placeholder="Descrição (opcional)" value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={300} />
+          <button type="button" className={`list-item ${isGlobal ? 'on' : ''}`} onClick={() => setIsGlobal((v) => !v)} style={{ borderRadius: 14, background: 'rgba(255,255,255,0.05)' }}>
+            <Globe size={20} color="#c4a6ff" />
+            <span className="txt grow"><b>Grupo global</b><small>Qualquer pessoa encontra pelo nome e pede para entrar. Você aprova. {status?.is_pro ? '' : '(Pro)'}</small></span>
+            <span className={`radio ${isGlobal ? 'on' : ''}`} />
+          </button>
           <div className="price-note card">
             {free ? (
               <><Crown size={18} color="#c4a6ff" /><span className="grow">Grátis no seu Pro</span><InfinityIcon size={18} /></>
@@ -104,7 +116,7 @@ export default function NewGroup() {
       </div>
       <div className="float-cta">
         <button className="btn btn-primary btn-block" disabled={!title.trim() || busy} onClick={create}>
-          {busy ? <span className="spinner" /> : free || credits > 0 ? 'Criar grupo' : `Pagar ${price} e criar`}
+          {busy ? <span className="spinner" /> : isGlobal ? 'Criar grupo global' : free || credits > 0 ? 'Criar grupo' : `Pagar ${price} e criar`}
         </button>
       </div>
     </div>

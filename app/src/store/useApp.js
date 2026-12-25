@@ -69,6 +69,8 @@ export const useApp = create(
       setFeedTab: (feedTab) => set({ feedTab }),
       chatsTab: 'messages',
       setChatsTab: (chatsTab) => set({ chatsTab }),
+      pinnedConvs: [], // conversas fixadas no topo (por aparelho)
+      togglePin: (id) => set({ pinnedConvs: get().pinnedConvs.includes(id) ? get().pinnedConvs.filter((x) => x !== id) : [id, ...get().pinnedConvs] }),
       lastRoute: '/',
       setLastRoute: (lastRoute) => set({ lastRoute }),
 
@@ -108,6 +110,7 @@ export const useApp = create(
         onboarding: s.onboarding,
         feedTab: s.feedTab,
         chatsTab: s.chatsTab,
+        pinnedConvs: s.pinnedConvs,
         lastRoute: s.lastRoute,
         trustedContact: s.trustedContact,
         safeDate: s.safeDate,
