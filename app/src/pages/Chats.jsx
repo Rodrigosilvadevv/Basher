@@ -96,9 +96,8 @@ export default function Chats() {
   };
   const searchGroups = async (q) => {
     setGq(q);
-    if (!q.trim()) { setGroups(null); return; }
     setSearching(true);
-    try { setGroups(await api.searchPublicGroups(q.trim())); }
+    try { setGroups(await api.searchPublicGroups(q.trim() || null)); }
     catch (e) { toast(errorMessage(e), 'error'); }
     finally { setSearching(false); }
   };
@@ -130,7 +129,7 @@ export default function Chats() {
           <span className="ico"><UsersRound size={20} /></span>
           <span className="grow"><b>Criar grupo</b><small>Sem limite de pessoas</small></span>
         </button>
-        <button className="chat-action" onClick={() => setJoin(true)}>
+        <button className="chat-action" onClick={() => { setJoin(true); setGq(''); searchGroups(''); }}>
           <span className="ico"><Globe size={20} /></span>
           <span className="grow"><b>Entrar em grupo</b><small>Procure pelo nome ou use um código</small></span>
         </button>

@@ -31,3 +31,15 @@
 }
 .reply-preview small { display: block; color: #c4a6ff; font-weight: 600; font-size: 12px; }
 .reply-preview .ellipsis { display: block; opacity: 0.85; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* etiqueta de cargo (admin/moderador) ao lado do nome no chat */
+.msg-name .role-chip {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(196, 166, 255, 0.18);
+  color: #c4a6ff;
+  font-size: 10px;
+  font-weight: 600;
+  vertical-align: 1px;
+}

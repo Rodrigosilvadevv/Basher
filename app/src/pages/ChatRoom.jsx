@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   LockKeyhole, ShieldCheck, Ellipsis, ImagePlus, Send, MapPin, KeyRound, UserRound, BellOff, Ban, Flag,
-  Copy, LogOut, UsersRound, Trash2, X, Phone, Video, Check, CheckCheck,
+  Copy, LogOut, UsersRound, Trash2, X, Phone, Video, Check, CheckCheck, Pencil,
 } from 'lucide-react';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
@@ -56,10 +56,15 @@ export default function ChatRoom() {
   const swipe = useRef(null);
   const [replyTo, setReplyTo] = useState(null); // mensagem sendo respondida
   const [groupReqs, setGroupReqs] = useState([]); // pedidos pendentes (grupo global)
+  const [gEdit, setGEdit] = useState(false);
+  const [gTitle, setGTitle] = useState('');
+  const [gDesc, setGDesc] = useState('');
 
   const myId = me?.id;
   const other = conv?.other;
   const members = useMemo(() => Object.fromEntries((conv?.members || []).map((m) => [m.user_id, m.profile])), [conv]);
+  const rolesById = useMemo(() => Object.fromEntries((conv?.members || []).map((m) => [m.user_id, m.role])), [conv]);
+  const roleTag = (r) => (r === 'owner' ? 'Criador' : r === 'admin' ? 'Admin' : r === 'moderator' ? 'Moderador' : null);
 
   useEffect(() => {
     let alive = true;
@@ -243,6 +248,19 @@ export default function ChatRoom() {
       if (approve) { setConv(await api.conversation(id)); toast('Aprovado', 'success'); }
     } catch (e) { toast(errorMessage(e), 'error'); }
   };
+  const openGroupEdit = () => { setGTitle(conv.title || ''); setGDesc(conv.description || ''); setGEdit(true); };
+  const saveGroup = async () => {
+    try { await api.updateGroup(id, { title: gTitle.trim(), description: gDesc.trim() }); setConv(await api.conversation(id)); setGEdit(false); toast('Grupo atualizado', 'success'); }
+    catch (e) { toast(errorMessage(e), 'error'); }
+  };
+  const changeGroupPhoto = async (file) => {
+    try { await api.setGroupPhoto(id, file); setConv(await api.conversation(id)); toast('Foto do grupo atualizada', 'success'); }
+    catch (e) { toast(errorMessage(e), 'error'); }
+  };
+  const setMemberRole = async (userId, role) => {
+    try { await api.setGroupRole(id, userId, role); setConv(await api.conversation(id)); toast(role === 'moderator' ? 'Agora é moderador' : 'Moderador removido', 'success'); }
+    catch (e) { toast(errorMessage(e), 'error'); }
+  };
 
   if (!conv) {
     return (
@@ -312,7 +330,7 @@ export default function ChatRoom() {
                         <div style={{ width: 28 }}>{showName && <Avatar src={sender?.avatar_url} name={sender?.display_name} size={28} />}</div>
                       )}
                       <div className="msg-col">
-                        {showName && <span className="msg-name">{sender?.display_name}</span>}
+                        {showName && <span className="msg-name">{sender?.display_name}{roleTag(rolesById[m.sender_id]) && <small className="role-chip">{roleTag(rolesById[m.sender_id])}</small>}</span>}
                         {m.meta?.reply && (
                           <div className="msg-quote"><b>{m.meta.reply.name}</b><span className="ellipsis">{m.meta.reply.text}</span></div>
                         )}
@@ -396,6 +414,23 @@ export default function ChatRoom() {
       {conv.is_group && (
         <Sheet open={sheet === 'group'} onClose={() => setSheet(null)} title={conv.title} tall>
           {conv.description && <p className="muted" style={{ marginBottom: 16 }}>{conv.description}</p>}
+          {isGroupAdmin && (
+            <div className="list" style={{ marginBottom: 12 }}>
+              <FilePick className="list-item" onFiles={changeGroupPhoto} ariaLabel="Trocar foto do grupo"><ImagePlus /><span className="txt">Trocar foto do grupo</span></FilePick>
+              {!gEdit ? (
+                <button className="list-item" onClick={openGroupEdit}><Pencil /><span className="txt">Editar nome e descrição</span></button>
+              ) : (
+                <div className="col" style={{ gap: 8, padding: '8px 2px' }}>
+                  <input className="input" value={gTitle} maxLength={60} onChange={(e) => setGTitle(e.target.value)} placeholder="Nome do grupo" />
+                  <textarea className="input" value={gDesc} maxLength={300} onChange={(e) => setGDesc(e.target.value)} placeholder="Descrição (opcional)" />
+                  <div className="row" style={{ gap: 8 }}>
+                    <button className="btn btn-glass grow" onClick={() => setGEdit(false)}>Cancelar</button>
+                    <button className="btn btn-primary grow" disabled={!gTitle.trim()} onClick={saveGroup}>Salvar</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {conv.invite_code && (
             <div className="invite card">
               <div className="grow"><small className="faint">Código de convite</small><b className="num">{conv.invite_code}</b></div>
@@ -426,12 +461,15 @@ export default function ChatRoom() {
             {conv.members.map((m) => (
               <div key={m.user_id} className="list-item">
                 <Avatar src={m.profile?.avatar_url} name={m.profile?.display_name} size={36} />
-                <span className="txt">{m.user_id === myId ? 'Você' : m.profile?.display_name}{m.role !== 'member' && <small>{m.role === 'owner' ? 'Criador' : 'Admin'}</small>}</span>
+                <span className="txt">{m.user_id === myId ? 'Você' : m.profile?.display_name}{roleTag(m.role) && <small>{roleTag(m.role)}</small>}</span>
                 {m.user_id !== myId && (
                   <button className="icon-btn" aria-label={`Denunciar ${m.profile?.display_name || 'membro'}`} onClick={() => setMemberReport({ id: m.user_id, name: m.profile?.display_name })}><Flag size={17} /></button>
                 )}
-                {['owner', 'admin'].includes(conv.myRole) && m.user_id !== myId && m.role !== 'owner' && (
-                  <button className="icon-btn" aria-label="Remover" onClick={async () => { await api.removeGroupMember(id, m.user_id); setConv(await api.conversation(id)); }}><X size={18} /></button>
+                {['owner', 'admin'].includes(conv.myRole) && m.user_id !== myId && !['owner', 'admin'].includes(m.role) && (
+                  <button className="icon-btn" aria-label={m.role === 'moderator' ? 'Tirar moderador' : 'Tornar moderador'} title={m.role === 'moderator' ? 'Tirar moderador' : 'Tornar moderador'} onClick={() => setMemberRole(m.user_id, m.role === 'moderator' ? 'member' : 'moderator')}><ShieldCheck size={17} color={m.role === 'moderator' ? '#5cffb0' : undefined} /></button>
+                )}
+                {['owner', 'admin', 'moderator'].includes(conv.myRole) && m.user_id !== myId && m.role !== 'owner' && !(conv.myRole === 'moderator' && ['admin', 'moderator'].includes(m.role)) && (
+                  <button className="icon-btn" aria-label="Remover" onClick={async () => { try { await api.removeGroupMember(id, m.user_id); setConv(await api.conversation(id)); } catch (e) { toast(errorMessage(e), 'error'); } }}><X size={18} /></button>
                 )}
               </div>
             ))}

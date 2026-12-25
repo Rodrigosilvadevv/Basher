@@ -459,8 +459,20 @@ export const api = {
   async createGroup(title, memberIds, description) {
     return unwrap(await supabase.rpc('create_group', { p_title: title, p_members: memberIds, p_description: description || null }));
   },
+  async updateGroup(convId, patch) {
+    unwrap(await supabase.from('conversations').update(patch).eq('id', convId).select('id').single());
+  },
+  async setGroupPhoto(convId, file) {
+    const path = `groups/${convId}/${newId()}.jpg`;
+    const url = await uploadTo('photos', path, file, { max: 512 });
+    unwrap(await supabase.from('conversations').update({ avatar_url: url }).eq('id', convId));
+    return url;
+  },
   async addGroupMembers(convId, ids) {
     return unwrap(await supabase.rpc('add_group_members', { p_conv: convId, p_members: ids }));
+  },
+  async setGroupRole(convId, userId, role) {
+    unwrap(await supabase.rpc('set_group_role', { p_conv: convId, p_user: userId, p_role: role }));
   },
   async removeGroupMember(convId, userId) {
     unwrap(await supabase.rpc('remove_group_member', { p_conv: convId, p_user: userId }));
