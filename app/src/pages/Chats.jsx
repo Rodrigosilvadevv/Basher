@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { UsersRound, MessageCircle, KeyRound, Link2, BellOff, Bell, Plus, ChevronRight, Search, Globe, Pin } from 'lucide-react';
+import { UsersRound, MessageCircle, KeyRound, Link2, BellOff, Bell, Plus, ChevronRight, Search, Globe, Pin, Trash2, Ban } from 'lucide-react';
 import { tap as haptic } from '../lib/haptics';
 import { api } from '../api';
 import { useApp, toast } from '../store/useApp';
@@ -54,6 +54,29 @@ export default function Chats() {
     } catch (e) {
       toast(errorMessage(e), 'error');
     }
+  };
+
+  const deleteConv = async (c) => {
+    setActionConv(null); setOpenId(null);
+    try {
+      await api.leaveConversation(c.id);
+      const next = convs.filter((x) => x.id !== c.id);
+      setConvs(next); setCache(next);
+      toast(c.is_group ? 'Você saiu do grupo' : 'Conversa excluída', 'success');
+    } catch (e) { toast(errorMessage(e), 'error'); }
+  };
+  const blockConv = async (c) => {
+    setActionConv(null); setOpenId(null);
+    try {
+      const full = await api.conversation(c.id);
+      const uid = full.other?.id;
+      if (!uid) { toast('Não consegui identificar a pessoa', 'error'); return; }
+      await api.block(uid);
+      await api.leaveConversation(c.id).catch(() => {});
+      const next = convs.filter((x) => x.id !== c.id);
+      setConvs(next); setCache(next);
+      toast('Pessoa bloqueada', 'success');
+    } catch (e) { toast(errorMessage(e), 'error'); }
   };
 
   const load = useCallback(async () => {
@@ -149,18 +172,14 @@ export default function Chats() {
             <div className="conv-list">
               {[...convs].sort((a, b) => (pinned.includes(b.id) ? 1 : 0) - (pinned.includes(a.id) ? 1 : 0)).map((c, i) => (
                 <div key={c.id} className="conv-swipe">
-                  <div className="conv-swipe-actions">
-                    <button className="cs-act mute" onClick={() => toggleMute(c)} aria-label={c.muted ? 'Reativar' : 'Silenciar'}>{c.muted ? <Bell size={20} /> : <BellOff size={20} />}<small>{c.muted ? 'Reativar' : 'Silenciar'}</small></button>
-                    <button className="cs-act pin" onClick={() => doPin(c)} aria-label={pinned.includes(c.id) ? 'Desafixar' : 'Fixar'}><Pin size={20} /><small>{pinned.includes(c.id) ? 'Desafixar' : 'Fixar'}</small></button>
-                  </div>
-                  <button className="conv rise" style={{ animationDelay: `${Math.min(i, 12) * 25}ms`, transform: openId === c.id ? 'translateX(-150px)' : 'translateX(0)' }}
+                  <button className="conv rise" style={{ animationDelay: `${Math.min(i, 12) * 25}ms`, transform: openId === c.id ? 'translateX(70px)' : 'translateX(0)' }}
                     onClick={() => { if (openId === c.id) { setOpenId(null); return; } if (!pressed.current) nav(`/chat/${c.id}`); }}
-                    onTouchStart={(e) => { startPress(c); sw.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, id: c.id }; }}
+                    onTouchStart={(e) => { startPress(c); sw.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, id: c.id, fired: false }; }}
                     onTouchMove={(e) => {
-                      endPress();
                       const st = sw.current; if (!st) return;
                       const dx = e.touches[0].clientX - st.x, dy = e.touches[0].clientY - st.y;
-                      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10) { if (dx < -40) setOpenId(c.id); else if (dx > 40) setOpenId(null); }
+                      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) endPress();
+                      if (!st.fired && dx > 55 && Math.abs(dx) > Math.abs(dy)) { st.fired = true; haptic('Medium'); setActionConv(c); }
                     }}
                     onTouchEnd={endPress}
                     onContextMenu={(e) => { e.preventDefault(); setActionConv(c); }}>
@@ -231,13 +250,24 @@ export default function Chats() {
 
       <Sheet open={!!actionConv} onClose={() => setActionConv(null)} title={actionConv?.title || 'Conversa'}>
         <div className="list">
-          <button className="list-item" onClick={() => toggleMute(actionConv)}>
-            {actionConv?.muted ? <Bell /> : <BellOff />}
-            <span className="txt">{actionConv?.muted ? 'Reativar notificações' : (actionConv?.is_group ? 'Silenciar grupo' : 'Silenciar conversa')}<small>Toque e segure uma conversa para ver esta opção</small></span>
-          </button>
           <button className="list-item" onClick={() => { const c = actionConv; setActionConv(null); nav(`/chat/${c.id}`); }}>
             <MessageCircle /><span className="txt">Abrir</span><ChevronRight size={18} className="faint" />
           </button>
+          <button className="list-item" onClick={() => toggleMute(actionConv)}>
+            {actionConv?.muted ? <Bell /> : <BellOff />}
+            <span className="txt">{actionConv?.muted ? 'Reativar notificações' : (actionConv?.is_group ? 'Silenciar grupo' : 'Silenciar conversa')}</span>
+          </button>
+          <button className="list-item" onClick={() => doPin(actionConv)}>
+            <Pin /><span className="txt">{pinned.includes(actionConv?.id) ? 'Desafixar' : 'Fixar no topo'}</span>
+          </button>
+          <button className="list-item danger" onClick={() => deleteConv(actionConv)}>
+            <Trash2 /><span className="txt">{actionConv?.is_group ? 'Sair do grupo' : 'Excluir conversa'}</span>
+          </button>
+          {!actionConv?.is_group && (
+            <button className="list-item danger" onClick={() => blockConv(actionConv)}>
+              <Ban /><span className="txt">Bloquear pessoa<small>Some da sua grade e não fala mais com você</small></span>
+            </button>
+          )}
         </div>
       </Sheet>
 

@@ -27,3 +27,7 @@
 .cs-act small { font-size: 11px; }
 .cs-act.mute { background: #6b5b8a; }
 .cs-act.pin { background: #0f766e; }
+
+/* opções da conversa: ação destrutiva */
+.list-item.danger .txt b, .list-item.danger .txt { color: #f87171; }
+.list-item.danger svg { color: #f87171; }
