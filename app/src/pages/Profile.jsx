@@ -23,6 +23,7 @@ export default function Profile() {
   const [hasStory, setHasStory] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [highlights, setHighlights] = useState([]);
+  const [adminStats, setAdminStats] = useState(null);
   const p = me?.profile || {};
   const age = ageFrom(me?.private?.birthdate);
 
@@ -30,7 +31,12 @@ export default function Profile() {
     if (me?.id) api.highlightsOf(me.id).then(setHighlights).catch(() => {});
   };
   useEffect(() => { loadHighlights(); }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { api.adminIsAdmin?.().then(setIsAdmin).catch(() => setIsAdmin(false)); }, []);
+  useEffect(() => {
+    api.adminIsAdmin?.().then((a) => {
+      setIsAdmin(a);
+      if (a) api.adminStats().then(setAdminStats).catch(() => {});
+    }).catch(() => setIsAdmin(false));
+  }, []);
 
   const addHighlight = async (file) => {
     setBusy(true);
@@ -118,6 +124,24 @@ export default function Profile() {
             <b className="num">{status?.is_pro ? '∞' : Math.max(0, (status?.album_free_limit || 20) - (status?.album_used || 0)) + (status?.album_credits || 0)}</b><span>Envios restantes</span>
           </button>
         </div>
+
+        {isAdmin && adminStats && (
+          <div className="section">
+            <div className="section-title"><span className="grow">Resumo da comunidade</span>
+              <button className="btn btn-ghost btn-sm" onClick={() => nav('/admin')}>Abrir painel <ChevronRight size={15} /></button>
+            </div>
+            <div className="me-comm-grid">
+              <div><b>{adminStats.users ?? '–'}</b><small>Contas</small></div>
+              <div><b>{adminStats.new_today ?? '–'}</b><small>Novos (24h)</small></div>
+              <div><b>{adminStats.active_today ?? '–'}</b><small>Ativos (24h)</small></div>
+              <div><b>{adminStats.incognito ?? '–'}</b><small>Ocultos</small></div>
+              <div><b>{adminStats.pro ?? '–'}</b><small>Pro</small></div>
+              <div><b>{adminStats.verified ?? '–'}</b><small>Verificados</small></div>
+              <div><b>{adminStats.suspended ?? '–'}</b><small>Suspensos</small></div>
+              <div><b>{adminStats.open_reports ?? '–'}</b><small>Denúncias</small></div>
+            </div>
+          </div>
+        )}
 
         {!status?.is_pro && <div style={{ marginTop: 18 }}><Upsell reason="perfil" /></div>}
 

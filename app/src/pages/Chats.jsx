@@ -35,6 +35,13 @@ export default function Chats() {
   const [shareTo, setShareTo] = useState(null);
   const [actionConv, setActionConv] = useState(null);
   const press = useRef(null);
+  const tabSwipe = useRef(null);
+  const TAB_ORDER = ['messages', 'taps', 'requests'];
+  const goTab = (delta) => {
+    const i = TAB_ORDER.indexOf(tab);
+    const n = TAB_ORDER[Math.min(TAB_ORDER.length - 1, Math.max(0, i + delta))];
+    if (n !== tab) { haptic('Light'); setTab(n); }
+  };
   const pressed = useRef(false);
   const startPress = (c) => {
     pressed.current = false;
@@ -164,7 +171,15 @@ export default function Chats() {
           { id: 'requests', label: 'Pedidos', badge: reqs?.length || 0 },
         ]} />
       </div>
-      <div className="scroll with-tabbar" style={{ paddingTop: 8 }}>
+      <div className="scroll with-tabbar" style={{ paddingTop: 8 }}
+        onTouchStart={(e) => { tabSwipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, onRow: !!e.target.closest('.conv-swipe') }; }}
+        onTouchEnd={(e) => {
+          const st = tabSwipe.current; tabSwipe.current = null; if (!st) return;
+          const t = e.changedTouches[0]; const dx = t.clientX - st.x, dy = t.clientY - st.y;
+          if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy)) return;
+          if (dx < 0) goTab(1);                 // arrasta pra esquerda: próxima aba
+          else if (!st.onRow) goTab(-1);        // pra direita fora de uma conversa: aba anterior (na conversa, abre o menu)
+        }}>
         {tab === 'messages' && (
           !convs.length ? (
             <Empty icon={<MessageCircle />} title="Nenhuma conversa ainda" text="Mande um oi para alguém da grade ou do mapa. Quem chama primeiro leva vantagem 😉" action={<button className="btn btn-primary" onClick={() => nav('/')}>Ver quem está perto</button>} />

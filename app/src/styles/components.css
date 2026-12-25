@@ -815,3 +815,10 @@
   place-items: center;
   color: #fff;
 }
+
+/* Resumo da comunidade (admin) na página Mim */
+.me-comm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.me-comm-grid > div { background: var(--surface-2, rgba(255,255,255,.05)); border: 1px solid var(--border, rgba(255,255,255,.08)); border-radius: 14px; padding: 12px 8px; text-align: center; }
+.me-comm-grid b { display: block; font-size: 20px; line-height: 1.1; }
+.me-comm-grid small { color: var(--muted, #9aa); font-size: 11px; }
+@media (max-width: 380px) { .me-comm-grid { grid-template-columns: repeat(3, 1fr); } }

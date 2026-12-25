@@ -126,4 +126,5 @@ export const useApp = create(
 );
 
 export const toast = (...a) => useApp.getState().toast(...a);
-export const isPro = (status) => !!status?.is_pro;
+export const isPro = (status) => !!(status?.is_pro || status?.is_admin);
+export const isAdmin = (status) => !!status?.is_admin;
