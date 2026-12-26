@@ -21,6 +21,7 @@ export default function Admin() {
   const [tab, setTab] = useState('open');
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState('');
+  const [recent, setRecent] = useState(null);
   const [found, setFound] = useState(null);
   const [user, setUser] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -46,6 +47,7 @@ export default function Admin() {
   }, [tab]);
 
   useEffect(() => { api.adminIsAdmin?.().then(setAllowed).catch(() => setAllowed(false)); }, []);
+  useEffect(() => { if (allowed) api.adminRecentUsers?.().then(setRecent).catch(() => {}); }, [allowed]);
   useEffect(() => { if (allowed) load(); }, [allowed, load]);
 
   // suporte: lista + conversa aberta, atualiza sozinho quando chega mensagem
@@ -224,6 +226,18 @@ export default function Admin() {
           <div className="list" style={{ marginBottom: 16 }}>
             {!found.length && <p className="faint small" style={{ padding: 12 }}>Ninguém encontrado.</p>}
             {found.map((u) => (
+              <button key={u.id} className="list-item" onClick={() => open(u.id)}>
+                <Avatar src={u.avatar_url} name={u.display_name} size={36} />
+                <span className="txt">{u.display_name || '(sem nome)'}<small>{u.email} · desde {when(u.created_at)}</small></span>
+                {u.suspended && <span className="end" style={{ color: '#f87171' }}>suspenso</span>}
+              </button>
+            ))}
+          </div>
+        )}
+        {!found && recent && recent.length > 0 && (
+          <div className="list" style={{ marginBottom: 16 }}>
+            <div className="section-title" style={{ padding: '4px 4px 2px' }}><span className="grow">Usuários</span><span className="faint tiny">mais recentes</span></div>
+            {recent.map((u) => (
               <button key={u.id} className="list-item" onClick={() => open(u.id)}>
                 <Avatar src={u.avatar_url} name={u.display_name} size={36} />
                 <span className="txt">{u.display_name || '(sem nome)'}<small>{u.email} · desde {when(u.created_at)}</small></span>

@@ -156,12 +156,14 @@ export default function ChatRoom() {
     if (recording) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
+      const prefer = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
+      const picked = (window.MediaRecorder && MediaRecorder.isTypeSupported) ? prefer.find((t) => MediaRecorder.isTypeSupported(t)) : null;
+      const mr = picked ? new MediaRecorder(stream, { mimeType: picked }) : new MediaRecorder(stream);
       chunks.current = [];
       mr.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunks.current, { type: mr.mimeType || 'audio/webm' });
+        const blob = new Blob(chunks.current, { type: mr.mimeType || 'audio/mp4' });
         const dur = (Date.now() - recStart.current) / 1000;
         if (cancelRec.current || dur < 1) { cancelRec.current = false; return; }
         setSending(true);
@@ -605,7 +607,9 @@ function MessageBody({ m, mine, myId, other, onOpenAlbum, onZoom, onShareAlbum }
     case 'audio':
       return (
         <div className="bubble audio-bubble">
-          {m.meta?.url ? <audio controls preload="none" src={m.meta.url} /> : <span className="spinner" />}
+          {m.meta?.url
+            ? <audio controls preload="metadata"><source src={m.meta.url} type={m.meta.mime || 'audio/mp4'} /></audio>
+            : <span className="spinner" />}
         </div>
       );
     case 'tap':

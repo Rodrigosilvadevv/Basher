@@ -420,9 +420,11 @@ export const api = {
     return api.send(convId, { kind: 'image', meta: { path, ...extraMeta } });
   },
   async sendAudio(convId, blob, durationSec) {
-    const path = `${convId}/${newId()}.webm`;
-    unwrap(await supabase.storage.from('chat').upload(path, blob, { contentType: blob.type || 'audio/webm', upsert: false, cacheControl: '31536000' }));
-    return api.send(convId, { kind: 'audio', meta: { path, dur: Math.round(durationSec || 0) } });
+    const mime = blob.type || 'audio/mp4';
+    const ext = /mp4|aac|m4a/i.test(mime) ? 'm4a' : /ogg/i.test(mime) ? 'ogg' : /mpeg|mp3/i.test(mime) ? 'mp3' : 'webm';
+    const path = `${convId}/${newId()}.${ext}`;
+    unwrap(await supabase.storage.from('chat').upload(path, blob, { contentType: mime, upsert: false, cacheControl: '31536000' }));
+    return api.send(convId, { kind: 'audio', meta: { path, dur: Math.round(durationSec || 0), mime } });
   },
   async unsend(messageId) {
     unwrap(await supabase.rpc('unsend_message', { p_message: messageId }));
@@ -585,6 +587,7 @@ export const api = {
   async adminReports(status = 'open') { return unwrap(await supabase.rpc('admin_reports', { p_status: status })) || []; },
   async adminUser(id) { return unwrap(await supabase.rpc('admin_user', { p_id: id })); },
   async adminSearch(q) { return unwrap(await supabase.rpc('admin_search', { p_q: q })) || []; },
+  async adminRecentUsers(limit = 50) { return unwrap(await supabase.rpc('admin_recent_users', { p_limit: limit })) || []; },
   async adminModerate(id, action, note = '') { return unwrap(await supabase.rpc('admin_moderate', { p_user: id, p_action: action, p_note: note })); },
   // Verificação por selfie
   async myVerification() { return unwrap(await supabase.rpc('my_verification')); },
